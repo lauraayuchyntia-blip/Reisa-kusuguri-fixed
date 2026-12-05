@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:layout_marginBottom="4dp">
+
+    <ImageButton
+        android:id="@+id/action_btn"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="center"
+        android:src="@drawable/ic_action_placeholder"
+        android:background="@drawable/btn_circle_bg"
+        android:scaleType="centerInside"
+        android:padding="6dp"
+        android:contentDescription="action" />
+
+    <TextView
+        android:id="@+id/cost_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:textSize="7sp"
+        android:textColor="#FFE0A0"
+        android:text=""
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/lock_icon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:src="@drawable/ic_lock"
+        android:contentDescription="locked"
+        android:visibility="gone" />
+
+</FrameLayout>

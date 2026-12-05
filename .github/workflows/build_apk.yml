@@ -10,87 +10,90 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # ── 1. Checkout ────────────────────────────────────────────────────
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Extract Zips & Fix XML Drawables
-        run: |
-          unzip -q android_rebuild.zip
-          mv android_rebuild/* android_rebuild/.github android_rebuild/.gitignore . 2>/dev/null || true
-          rm -rf android_rebuild
-
-          mkdir -p app/src/main/cpp/CubismSdkForNative
-          unzip -q CubismSdkForNative-5-r.5.zip -d sdk_temp
-          SDK_DIR=$(find sdk_temp -maxdepth 2 -type d -name "Core" | head -n 1 | xargs dirname)
-          cp -r "$SDK_DIR/Core" "$SDK_DIR/Framework" app/src/main/cpp/CubismSdkForNative/
-          rm -rf sdk_temp
-
-          # Buat icon launcher
-          mkdir -p app/src/main/res/mipmap-anydpi-v26
-          cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="48dp"
-              android:height="48dp"
-              android:viewportWidth="24"
-              android:viewportHeight="24">
-              <path android:fillColor="#FF6B9D" android:pathData="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"/>
-          </vector>
-          EOF
-          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-
-          # Perbaiki tag <circle> ilegal di semua XML drawable ke <path> valid
-          python3 -c '
-          import glob, re
-          for f in glob.glob("app/src/main/res/drawable/*.xml"):
-              txt = open(f).read()
-              if "<circle" in txt:
-                  def repl(m):
-                      s = m.group(0)
-                      cx = float(re.search(r"cx=\"([^\"]+)\"", s).group(1))
-                      cy = float(re.search(r"cy=\"([^\"]+)\"", s).group(1))
-                      r = float(re.search(r"r=\"([^\"]+)\"", s).group(1))
-                      fill = re.search(r"fillColor=\"([^\"]+)\"", s)
-                      fc = f"android:fillColor=\"{fill.group(1)}\" " if fill else ""
-                      d = f"M {cx-r},{cy} a {r},{r} 0 1,0 {2*r},0 a {r},{r} 0 1,0 {-2*r},0"
-                      return f"<path {fc}android:pathData=\"{d}\"/>"
-                  txt = re.sub(r"<circle[^>]*/>", repl, txt)
-                  open(f, "w").write(txt)
-          '
-
+      # ── 2. Java 17 ────────────────────────────────────────────────────
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle Wrapper & AndroidX
-        run: |
-          if [ ! -f "gradlew" ]; then
-            gradle wrapper --gradle-version 8.5
-          fi
-          chmod +x gradlew
-          echo "android.useAndroidX=true" > gradle.properties
-          echo "android.enableJetifier=true" >> gradle.properties
-
+      # ── 3. NDK (pakai NDK yang pre-installed, versi terbaru) ──────────
       - name: Set NDK env
         run: |
+          # Pakai NDK yang sudah ada di runner
           NDK_PATH="$(ls -d $ANDROID_SDK_ROOT/ndk/* 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$NDK_PATH" ]; then
+            echo "ERROR: NDK not found"
+            ls $ANDROID_SDK_ROOT/ 2>/dev/null
+            exit 1
+          fi
           echo "ANDROID_NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
+          echo "NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
+          echo "NDK found: $NDK_PATH"
+          $NDK_PATH/ndk-build --version 2>/dev/null || true
 
+      # ── 4. Download stb_image (texture loader, public domain) ─────────
       - name: Download stb_image.h
         run: |
-          curl -fsSL https://raw.githubusercontent.com/nothings/stb/master/stb_image.h -o app/src/main/cpp/stb_image.h
+          curl -fsSL \
+            "https://raw.githubusercontent.com/nothings/stb/master/stb_image.h" \
+            -o app/src/main/cpp/stb_image.h
+          echo "stb_image.h downloaded ($(wc -c < app/src/main/cpp/stb_image.h) bytes)"
 
+      # ── 5. Patch live2d_jni.cpp: aktifkan stb_image ──────────────────
       - name: Enable stb_image in JNI
         run: |
-          sed -i '1s/^/#define STB_IMAGE_IMPLEMENTATION\n#define STB_IMAGE_INCLUDED\n#include "stb_image.h"\n\n/' app/src/main/cpp/live2d_jni.cpp
+          # Prepend defines sebelum include pertama
+          sed -i '1s|^|#define STB_IMAGE_IMPLEMENTATION\n#define STB_IMAGE_INCLUDED\n#include "stb_image.h"\n\n|' \
+            app/src/main/cpp/live2d_jni.cpp
+          head -5 app/src/main/cpp/live2d_jni.cpp
 
+      # ── 6. Verifikasi Live2D SDK ──────────────────────────────────────
+      - name: Check Live2D SDK
+        run: |
+          SDK_DIR="app/src/main/cpp/CubismSdkForNative"
+          CORE_H="$SDK_DIR/Core/include/CubismFramework.hpp"
+          CORE_A="$SDK_DIR/Core/lib/android/arm64-v8a/libLive2DCubismCore.a"
+
+          if [ ! -f "$CORE_H" ]; then
+            echo "ERROR: $CORE_H tidak ada"
+            echo "Struktur yang diharapkan:"
+            echo "  $SDK_DIR/Core/include/CubismFramework.hpp"
+            echo "  $SDK_DIR/Core/lib/android/arm64-v8a/libLive2DCubismCore.a"
+            echo "  $SDK_DIR/Framework/src/**/*.cpp"
+            exit 1
+          fi
+
+          if [ ! -f "$CORE_A" ]; then
+            echo "ERROR: $CORE_A tidak ada"
+            exit 1
+          fi
+
+          FRAMEWORK_SRC=$(find "$SDK_DIR/Framework/src" -name "*.cpp" | wc -l)
+          echo "✅ Core header: OK"
+          echo "✅ Core .a: $(du -h $CORE_A | cut -f1)"
+          echo "✅ Framework .cpp files: $FRAMEWORK_SRC"
+
+      # ── 7. Gradle permission ─────────────────────────────────────────
+      - name: Grant Gradle permission
+        run: chmod +x gradlew
+
+      # ── 8. Build debug APK ───────────────────────────────────────────
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          ./gradlew assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --info 2>&1 | tail -60
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+          NDK_HOME: ${{ env.NDK_HOME }}
 
+      # ── 9. Upload APK ────────────────────────────────────────────────
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

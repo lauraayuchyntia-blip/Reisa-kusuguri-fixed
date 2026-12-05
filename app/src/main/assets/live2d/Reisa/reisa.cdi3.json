@@ -1,0 +1,850 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "Param4",
+			"GroupId": "ParamGroup",
+			"Name": "眼罩"
+		},
+		{
+			"Id": "Param22",
+			"GroupId": "ParamGroup",
+			"Name": "封嘴"
+		},
+		{
+			"Id": "Param15",
+			"GroupId": "ParamGroup",
+			"Name": "袜子开关"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "角度 Z"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "角度 Y"
+		},
+		{
+			"Id": "Param",
+			"GroupId": "ParamGroup2",
+			"Name": "眉毛"
+		},
+		{
+			"Id": "Param5",
+			"GroupId": "ParamGroup2",
+			"Name": "眼泪"
+		},
+		{
+			"Id": "Param6",
+			"GroupId": "ParamGroup2",
+			"Name": "飙眼泪"
+		},
+		{
+			"Id": "Param2",
+			"GroupId": "ParamGroup2",
+			"Name": "眼珠切换"
+		},
+		{
+			"Id": "Param3",
+			"GroupId": "ParamGroup2",
+			"Name": "眼睛切换"
+		},
+		{
+			"Id": "ParamEyeBallY2",
+			"GroupId": "ParamGroup2",
+			"Name": "眼睛大小"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "ParamGroup2",
+			"Name": "左眼　开闭"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "ParamGroup2",
+			"Name": "右眼　开闭"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "ParamGroup2",
+			"Name": "眼珠 X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "ParamGroup2",
+			"Name": "眼珠 Y"
+		},
+		{
+			"Id": "ParamMouthOpenY2",
+			"GroupId": "ParamGroup3",
+			"Name": "嘴开闭"
+		},
+		{
+			"Id": "ParamMouthOpenY3",
+			"GroupId": "ParamGroup3",
+			"Name": "嘴大小"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "ParamGroup3",
+			"Name": "嘴1"
+		},
+		{
+			"Id": "Param23",
+			"GroupId": "ParamGroup3",
+			"Name": "红晕"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "ParamGroup3",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "Param82",
+			"GroupId": "ParamGroup3",
+			"Name": "身体"
+		},
+		{
+			"Id": "Param16",
+			"GroupId": "ParamGroup3",
+			"Name": "衣服"
+		},
+		{
+			"Id": "Param17",
+			"GroupId": "ParamGroup3",
+			"Name": "领带1"
+		},
+		{
+			"Id": "Param18",
+			"GroupId": "ParamGroup3",
+			"Name": "领带2"
+		},
+		{
+			"Id": "Param19",
+			"GroupId": "ParamGroup3",
+			"Name": "裙子"
+		},
+		{
+			"Id": "Param7",
+			"GroupId": "ParamGroup4",
+			"Name": "手臂1"
+		},
+		{
+			"Id": "Param8",
+			"GroupId": "ParamGroup4",
+			"Name": "手臂2"
+		},
+		{
+			"Id": "Param9",
+			"GroupId": "ParamGroup4",
+			"Name": "大腿1"
+		},
+		{
+			"Id": "Param11",
+			"GroupId": "ParamGroup4",
+			"Name": "小腿1"
+		},
+		{
+			"Id": "Param13",
+			"GroupId": "ParamGroup4",
+			"Name": "足1"
+		},
+		{
+			"Id": "Param20",
+			"GroupId": "ParamGroup4",
+			"Name": "脚趾z1"
+		},
+		{
+			"Id": "Param24",
+			"GroupId": "ParamGroup4",
+			"Name": "脚m趾1"
+		},
+		{
+			"Id": "Param25",
+			"GroupId": "ParamGroup4",
+			"Name": "脚趾1"
+		},
+		{
+			"Id": "Param10",
+			"GroupId": "ParamGroup4",
+			"Name": "大腿2"
+		},
+		{
+			"Id": "Param12",
+			"GroupId": "ParamGroup4",
+			"Name": "小腿2"
+		},
+		{
+			"Id": "Param14",
+			"GroupId": "ParamGroup4",
+			"Name": "足2"
+		},
+		{
+			"Id": "Param21",
+			"GroupId": "ParamGroup4",
+			"Name": "脚趾z2"
+		},
+		{
+			"Id": "Param26",
+			"GroupId": "ParamGroup4",
+			"Name": "脚m趾2"
+		},
+		{
+			"Id": "Param27",
+			"GroupId": "ParamGroup4",
+			"Name": "脚趾2"
+		},
+		{
+			"Id": "ParamHairFront4",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 呆毛"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 前发"
+		},
+		{
+			"Id": "ParamHairFront2",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 前发2"
+		},
+		{
+			"Id": "ParamHairBack7",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 前发3"
+		},
+		{
+			"Id": "ParamHairFront3",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 前发4"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发"
+		},
+		{
+			"Id": "ParamHairBack2",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发2"
+		},
+		{
+			"Id": "ParamHairBack3",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发3"
+		},
+		{
+			"Id": "ParamHairBack5",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发4"
+		},
+		{
+			"Id": "ParamHairBack4",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发5"
+		},
+		{
+			"Id": "ParamHairBack6",
+			"GroupId": "ParamGroup5",
+			"Name": "摇动 后发6"
+		},
+		{
+			"Id": "Param57",
+			"GroupId": "ParamGroup6",
+			"Name": "拿腿手1不透明度"
+		},
+		{
+			"Id": "Param55",
+			"GroupId": "ParamGroup6",
+			"Name": "拿腿手2不透明度"
+		},
+		{
+			"Id": "Param54",
+			"GroupId": "ParamGroup6",
+			"Name": "拿腿手切换"
+		},
+		{
+			"Id": "Param56",
+			"GroupId": "ParamGroup6",
+			"Name": "拿腿手运动"
+		},
+		{
+			"Id": "Param28",
+			"GroupId": "ParamGroup6",
+			"Name": "手1不透明度"
+		},
+		{
+			"Id": "Param32",
+			"GroupId": "ParamGroup6",
+			"Name": "手2不透明度"
+		},
+		{
+			"Id": "Param33",
+			"GroupId": "ParamGroup6",
+			"Name": "手3不透明度"
+		},
+		{
+			"Id": "Param34",
+			"GroupId": "ParamGroup6",
+			"Name": "手4不透明度"
+		},
+		{
+			"Id": "Param35",
+			"GroupId": "ParamGroup6",
+			"Name": "手5不透明度"
+		},
+		{
+			"Id": "Param36",
+			"GroupId": "ParamGroup6",
+			"Name": "手6不透明度"
+		},
+		{
+			"Id": "Param31",
+			"GroupId": "ParamGroup6",
+			"Name": "手指运动"
+		},
+		{
+			"Id": "Param29",
+			"GroupId": "ParamGroup6",
+			"Name": "手操作x轴"
+		},
+		{
+			"Id": "Param30",
+			"GroupId": "ParamGroup6",
+			"Name": "手操作y轴"
+		},
+		{
+			"Id": "Param37",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛1不透明度"
+		},
+		{
+			"Id": "Param41",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛2不透明度"
+		},
+		{
+			"Id": "Param40",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛运动"
+		},
+		{
+			"Id": "Param46",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛运动2"
+		},
+		{
+			"Id": "Param38",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛x轴"
+		},
+		{
+			"Id": "Param39",
+			"GroupId": "ParamGroup7",
+			"Name": "羽毛y轴"
+		},
+		{
+			"Id": "Param42",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴1不透明度"
+		},
+		{
+			"Id": "Param48",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴2不透明度"
+		},
+		{
+			"Id": "Param43",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴运动"
+		},
+		{
+			"Id": "Param47",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴运动2"
+		},
+		{
+			"Id": "Param44",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴x轴"
+		},
+		{
+			"Id": "Param45",
+			"GroupId": "ParamGroup8",
+			"Name": "尾巴y轴"
+		},
+		{
+			"Id": "Param49",
+			"GroupId": "ParamGroup9",
+			"Name": "舔1不透明度"
+		},
+		{
+			"Id": "Param53",
+			"GroupId": "ParamGroup9",
+			"Name": "舔2不透明度"
+		},
+		{
+			"Id": "Param58",
+			"GroupId": "ParamGroup9",
+			"Name": "舔3不透明度"
+		},
+		{
+			"Id": "Param60",
+			"GroupId": "ParamGroup9",
+			"Name": "舔4不透明度"
+		},
+		{
+			"Id": "Param52",
+			"GroupId": "ParamGroup9",
+			"Name": "舔运动"
+		},
+		{
+			"Id": "Param59",
+			"GroupId": "ParamGroup9",
+			"Name": "舔运动2"
+		},
+		{
+			"Id": "Param50",
+			"GroupId": "ParamGroup9",
+			"Name": "舔x轴"
+		},
+		{
+			"Id": "Param51",
+			"GroupId": "ParamGroup9",
+			"Name": "舔y轴"
+		},
+		{
+			"Id": "Param61",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子1不透明度"
+		},
+		{
+			"Id": "Param66",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子2不透明度"
+		},
+		{
+			"Id": "Param67",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子3不透明度"
+		},
+		{
+			"Id": "Param68",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子4不透明度"
+		},
+		{
+			"Id": "Param69",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子5不透明度"
+		},
+		{
+			"Id": "Param70",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子6不透明度"
+		},
+		{
+			"Id": "Param64",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子运动"
+		},
+		{
+			"Id": "Param65",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子运动2"
+		},
+		{
+			"Id": "Param62",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子x轴"
+		},
+		{
+			"Id": "Param63",
+			"GroupId": "ParamGroup10",
+			"Name": "刷子y轴"
+		},
+		{
+			"Id": "Param72",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒1不透明度"
+		},
+		{
+			"Id": "Param71",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒2不透明度"
+		},
+		{
+			"Id": "Param77",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒3不透明度"
+		},
+		{
+			"Id": "Param78",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒4不透明度"
+		},
+		{
+			"Id": "Param79",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒5不透明度"
+		},
+		{
+			"Id": "Param80",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒6不透明度"
+		},
+		{
+			"Id": "Param81",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒7不透明度"
+		},
+		{
+			"Id": "Param75",
+			"GroupId": "ParamGroup11",
+			"Name": "震动"
+		},
+		{
+			"Id": "Param76",
+			"GroupId": "ParamGroup11",
+			"Name": "震动表现"
+		},
+		{
+			"Id": "Param73",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒x轴"
+		},
+		{
+			"Id": "Param74",
+			"GroupId": "ParamGroup11",
+			"Name": "震动棒y轴"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "ParamGroup",
+			"GroupId": "",
+			"Name": "程序控制"
+		},
+		{
+			"Id": "ParamGroup2",
+			"GroupId": "",
+			"Name": "眼睛"
+		},
+		{
+			"Id": "ParamGroup3",
+			"GroupId": "",
+			"Name": "五官+衣服"
+		},
+		{
+			"Id": "ParamGroup4",
+			"GroupId": "",
+			"Name": "四肢"
+		},
+		{
+			"Id": "ParamGroup5",
+			"GroupId": "",
+			"Name": "头发"
+		},
+		{
+			"Id": "ParamGroup6",
+			"GroupId": "",
+			"Name": "手操作"
+		},
+		{
+			"Id": "ParamGroup7",
+			"GroupId": "",
+			"Name": "羽毛操作"
+		},
+		{
+			"Id": "ParamGroup8",
+			"GroupId": "",
+			"Name": "尾巴操作"
+		},
+		{
+			"Id": "ParamGroup9",
+			"GroupId": "",
+			"Name": "舔操作"
+		},
+		{
+			"Id": "ParamGroup10",
+			"GroupId": "",
+			"Name": "刷子操作"
+		},
+		{
+			"Id": "ParamGroup11",
+			"GroupId": "",
+			"Name": "震动棒操作"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "Part115",
+			"Name": "20240921合作.psd(未找到对应图层)"
+		},
+		{
+			"Id": "Part",
+			"Name": "操作"
+		},
+		{
+			"Id": "Part20",
+			"Name": "本体"
+		},
+		{
+			"Id": "Part48",
+			"Name": "操作x"
+		},
+		{
+			"Id": "Part57",
+			"Name": "背景"
+		},
+		{
+			"Id": "Part77",
+			"Name": "本体"
+		},
+		{
+			"Id": "Part2",
+			"Name": "按摩棒"
+		},
+		{
+			"Id": "Part8",
+			"Name": "刷子"
+		},
+		{
+			"Id": "Part13",
+			"Name": "舔足2"
+		},
+		{
+			"Id": "Part14",
+			"Name": "舔足1"
+		},
+		{
+			"Id": "Part15",
+			"Name": "手挠y"
+		},
+		{
+			"Id": "Part21",
+			"Name": "眼泪"
+		},
+		{
+			"Id": "Part23",
+			"Name": "蝴蝶结"
+		},
+		{
+			"Id": "Part24",
+			"Name": "眉毛"
+		},
+		{
+			"Id": "Part25",
+			"Name": "前发"
+		},
+		{
+			"Id": "Part26",
+			"Name": "眼睛"
+		},
+		{
+			"Id": "Part29",
+			"Name": "前发阴影"
+		},
+		{
+			"Id": "Part30",
+			"Name": "红晕"
+		},
+		{
+			"Id": "Part31",
+			"Name": "嘴巴"
+		},
+		{
+			"Id": "Part33",
+			"Name": "外套"
+		},
+		{
+			"Id": "Part34",
+			"Name": "手1"
+		},
+		{
+			"Id": "Part35",
+			"Name": "手臂"
+		},
+		{
+			"Id": "Part36",
+			"Name": "后发"
+		},
+		{
+			"Id": "Part39",
+			"Name": "后绳子1.2"
+		},
+		{
+			"Id": "Part40",
+			"Name": "后绳子1.1"
+		},
+		{
+			"Id": "Part41",
+			"Name": "大腿"
+		},
+		{
+			"Id": "Part42",
+			"Name": "拿住腿"
+		},
+		{
+			"Id": "Part43",
+			"Name": "袜子"
+		},
+		{
+			"Id": "Part44",
+			"Name": "脚"
+		},
+		{
+			"Id": "Part47",
+			"Name": "小腿"
+		},
+		{
+			"Id": "Part49",
+			"Name": "按摩棒2"
+		},
+		{
+			"Id": "Part50",
+			"Name": "按摩棒1"
+		},
+		{
+			"Id": "Part51",
+			"Name": "刷子2"
+		},
+		{
+			"Id": "Part52",
+			"Name": "刷子1"
+		},
+		{
+			"Id": "Part53",
+			"Name": "羽毛2"
+		},
+		{
+			"Id": "Part54",
+			"Name": "羽毛1"
+		},
+		{
+			"Id": "Part55",
+			"Name": "手挠s2"
+		},
+		{
+			"Id": "Part56",
+			"Name": "手挠s1"
+		},
+		{
+			"Id": "Part90",
+			"Name": "外套"
+		},
+		{
+			"Id": "Part3",
+			"Name": "按摩棒7"
+		},
+		{
+			"Id": "Part4",
+			"Name": "按摩棒6"
+		},
+		{
+			"Id": "Part5",
+			"Name": "按摩棒5"
+		},
+		{
+			"Id": "Part6",
+			"Name": "按摩棒4"
+		},
+		{
+			"Id": "Part7",
+			"Name": "按摩棒3"
+		},
+		{
+			"Id": "Part9",
+			"Name": "刷子6"
+		},
+		{
+			"Id": "Part10",
+			"Name": "刷子5"
+		},
+		{
+			"Id": "Part11",
+			"Name": "刷子4"
+		},
+		{
+			"Id": "Part12",
+			"Name": "刷子3"
+		},
+		{
+			"Id": "Part16",
+			"Name": "手挠4y"
+		},
+		{
+			"Id": "Part17",
+			"Name": "手挠3y"
+		},
+		{
+			"Id": "Part18",
+			"Name": "手挠2y"
+		},
+		{
+			"Id": "Part19",
+			"Name": "手挠1y"
+		},
+		{
+			"Id": "Part22",
+			"Name": "飙眼泪"
+		},
+		{
+			"Id": "Part27",
+			"Name": "眼睛2"
+		},
+		{
+			"Id": "Part28",
+			"Name": "眼睛1"
+		},
+		{
+			"Id": "Part32",
+			"Name": "嘴巴3"
+		},
+		{
+			"Id": "Part37",
+			"Name": "低马尾1"
+		},
+		{
+			"Id": "Part38",
+			"Name": "低马尾2"
+		},
+		{
+			"Id": "Part45",
+			"Name": "脚1"
+		},
+		{
+			"Id": "Part46",
+			"Name": "脚2"
+		}
+	],
+	"CombinedParameters": [
+		[
+			"Param29",
+			"Param30"
+		],
+		[
+			"Param38",
+			"Param39"
+		],
+		[
+			"Param44",
+			"Param45"
+		],
+		[
+			"Param50",
+			"Param51"
+		],
+		[
+			"Param62",
+			"Param63"
+		],
+		[
+			"Param73",
+			"Param74"
+		]
+	]
+}
