@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <ctime>
 
 // ── Cubism Framework ──
 #include "CubismFramework.hpp"
@@ -68,11 +69,6 @@ static std::vector<uint8_t> LoadAsset(const std::string& path) {
     AAsset_close(asset);
     return buf;
 }
-
-// Load PNG texture → OpenGL texture ID (simple raw decode via libpng not available;
-// use a small self-contained PNG decoder or load via Android Bitmap API from Java side)
-// Here we load the texture ID that was pre-bound by Java via glTexImage2D
-// (texture binding is done in Kotlin before nativeSurfaceCreated returns)
 
 // ─────────────────────────────────────────────
 // App class (wraps one Live2D model)
@@ -133,8 +129,8 @@ public:
             LOGE("Model init failed"); return false;
         }
 
-        // Setup renderer
-        mModel->CreateRenderer();
+        // Setup renderer (Cubism SDK 5 requires width & height for mask buffer)
+        mModel->CreateRenderer(1024, 1024);
         auto* renderer = dynamic_cast<CubismRenderer_OpenGLES2*>(mModel->GetRenderer<CubismRenderer>());
         if (!renderer) { LOGE("No OpenGL ES2 renderer"); return false; }
 
@@ -147,17 +143,19 @@ public:
             renderer->BindTexture(i, mTextures[i]);
         }
 
-        renderer->SetIsPremultipliedAlpha(false);
+        // Cubism SDK 5 uses IsPremultipliedAlpha instead of SetIsPremultipliedAlpha
+        renderer->IsPremultipliedAlpha(false);
 
         // Store eye param IDs
         mParamEyeLOpen = CubismFramework::GetIdManager()->GetId(DefaultParameterId::ParamEyeLOpen);
         mParamEyeROpen = CubismFramework::GetIdManager()->GetId(DefaultParameterId::ParamEyeROpen);
 
-        // Start idle motion
-        PlayMotionByGroup("idle", 0, 2 /*PRIORITY_IDLE*/);
-
         clock_gettime(CLOCK_MONOTONIC, &mLastTime);
         mInitialized = true;
+
+        // Start idle motion (must be called AFTER mInitialized = true)
+        PlayMotionByGroup("idle", 0, 2 /*PRIORITY_IDLE*/);
+
         LOGI("ReisaApp initialized OK");
         return true;
     }
@@ -176,7 +174,7 @@ public:
 
     // ── Draw frame ────────────────────────────
     void OnDrawFrame() {
-        if (!mInitialized) return;
+        if (!mInitialized || !mModel || !mModel->GetModel()) return;
 
         // Delta time
         struct timespec now{};
@@ -186,9 +184,6 @@ public:
         if (dt <= 0.f || dt > 1.f) dt = 0.016f;
         mLastTime = now;
 
-        // Eye blink
-        UpdateBlink(dt);
-
         // Idle auto-play
         mIdleTimer += dt;
         if (mIdleTimer >= IDLE_MOTION_INTERVAL) {
@@ -196,9 +191,17 @@ public:
             PlayMotionByGroup("idle", 0, 2);
         }
 
-        // Update & draw
-        mModel->Update();
-        mMotionMgr.UpdateMotion(mModel->GetModel(), dt);
+        // Update parameters & motion (Cubism SDK 5 pipeline)
+        Csm::CubismModel* coreModel = mModel->GetModel();
+        coreModel->LoadParameters();
+        mMotionMgr.UpdateMotion(coreModel, dt);
+        coreModel->SaveParameters();
+
+        // Eye blink override after motion
+        UpdateBlink(dt);
+
+        // Apply vertex updates
+        coreModel->Update();
 
         glViewport(0, 0, mWidth, mHeight);
 
@@ -276,17 +279,13 @@ private:
         }
     }
 
-    // ── PNG loader (Android Bitmap via JNI would be ideal; here: minimal) ──
-    // We use a simple RGB/RGBA decode using stb_image-style approach.
-    // For real builds, include stb_image.h (single-header, public domain).
+    // ── PNG loader ──
     GLuint LoadTexture(const std::string& assetPath) {
         auto buf = LoadAsset(assetPath);
         if (buf.empty()) {
             LOGE("Texture asset empty: %s", assetPath.c_str());
             return 0;
         }
-        // ── Minimal PNG decode using stb_image (bundled header) ──
-        // If stb_image.h is present, use it; otherwise return placeholder
         GLuint texId = 0;
 #ifdef STB_IMAGE_INCLUDED
         int w, h, ch;
@@ -305,7 +304,6 @@ private:
         stbi_image_free(pixels);
         LOGI("Texture loaded [%d×%d]: %s", w, h, assetPath.c_str());
 #else
-        // Create a 1×1 magenta placeholder so the model still draws (untextured)
         glGenTextures(1, &texId);
         glBindTexture(GL_TEXTURE_2D, texId);
         uint8_t px[4] = {255, 0, 255, 255};
@@ -324,7 +322,6 @@ private:
     Java_com_reisa_game_Live2DRenderer_##name
 
 JNI_FN(jlong, nativeInit)(JNIEnv* env, jobject /*thiz*/, jobject assetMgr) {
-    // Init Cubism Framework (once)
     static bool frameworkInited = false;
     if (!frameworkInited) {
         CubismFramework::StartUp(&gAllocator, nullptr);
@@ -349,8 +346,6 @@ JNI_FN(jlong, nativeInit)(JNIEnv* env, jobject /*thiz*/, jobject assetMgr) {
 
 JNI_FN(void, nativeSurfaceCreated)(JNIEnv*, jobject, jlong ptr) {
     if (!ptr) return;
-    // GL context is now valid; textures loaded in Init() may need rebinding
-    // For now init is done in nativeInit which is called after surfaceCreated
     LOGI("nativeSurfaceCreated ptr=0x%llx", (unsigned long long)ptr);
 }
 
