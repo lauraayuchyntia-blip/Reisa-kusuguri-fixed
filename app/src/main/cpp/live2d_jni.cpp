@@ -208,8 +208,10 @@ public:
         // Apply vertex updates
         coreModel->Update();
 
-        // Enable alpha blending & configure render state for Cubism SDK 5
+        // Setup OpenGL state for Live2D
         glViewport(0, 0, mWidth, mHeight);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -217,10 +219,6 @@ public:
             mModel->GetRenderer<CubismRenderer>()
         );
         if (renderer) {
-            GLint currentFbo = 0;
-            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &currentFbo);
-            int viewport[4] = {0, 0, mWidth, mHeight};
-            renderer->SetRenderState(static_cast<GLuint>(currentFbo), viewport);
             renderer->DrawModel();
         }
     }
