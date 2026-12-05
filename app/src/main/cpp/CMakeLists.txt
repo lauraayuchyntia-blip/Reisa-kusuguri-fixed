@@ -4,7 +4,7 @@ project(live2d_jni)
 set(CMAKE_CXX_STANDARD 17)
 
 # ── Live2D SDK paths (bundled in jniLibs/arm64-v8a/) ──
-set(L2D_CORE_DIR     ${CMAKE_SOURCE_DIR}/CubismSdkForNative/Core)
+set(L2D_CORE_DIR      ${CMAKE_SOURCE_DIR}/CubismSdkForNative/Core)
 set(L2D_FRAMEWORK_DIR ${CMAKE_SOURCE_DIR}/CubismSdkForNative/Framework/src)
 
 # ── Cubism Core (prebuilt .a) ──
@@ -17,6 +17,9 @@ set_target_properties(CubismCore PROPERTIES
 file(GLOB_RECURSE FRAMEWORK_SRC
     ${L2D_FRAMEWORK_DIR}/*.cpp
 )
+
+# Hapus renderer non-OpenGL (DirectX, Metal, Vulkan) agar tidak ikut ter-compile di Android
+list(FILTER FRAMEWORK_SRC EXCLUDE REGEX ".*/Rendering/(D3D9|D3D11|Metal|Vulkan)/.*")
 
 # ── Our JNI library ──
 add_library(live2d_jni SHARED
@@ -31,9 +34,9 @@ target_include_directories(live2d_jni PRIVATE
 )
 
 # Android / OpenGL / log
-find_library(log-lib   log)
-find_library(gl-lib    GLESv2)
-find_library(egl-lib   EGL)
+find_library(log-lib     log)
+find_library(gl-lib      GLESv2)
+find_library(egl-lib     EGL)
 find_library(android-lib android)
 
 target_link_libraries(live2d_jni
