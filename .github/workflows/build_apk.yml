@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Extract Zips
+      - name: Extract Zips & Fix Missing Launcher Icon
         run: |
           unzip -q android_rebuild.zip
           mv android_rebuild/* android_rebuild/.github android_rebuild/.gitignore . 2>/dev/null || true
@@ -24,6 +24,19 @@ jobs:
           SDK_DIR=$(find sdk_temp -maxdepth 2 -type d -name "Core" | head -n 1 | xargs dirname)
           cp -r "$SDK_DIR/Core" "$SDK_DIR/Framework" app/src/main/cpp/CubismSdkForNative/
           rm -rf sdk_temp
+
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp"
+              android:height="48dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path android:fillColor="#FF6B9D" android:pathData="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z"/>
+          </vector>
+          EOF
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
