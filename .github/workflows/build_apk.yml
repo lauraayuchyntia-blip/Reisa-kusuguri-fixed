@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Extract Zips & Fix Missing Launcher Icon
+      - name: Extract Zips & Fix XML Drawables
         run: |
           unzip -q android_rebuild.zip
           mv android_rebuild/* android_rebuild/.github android_rebuild/.gitignore . 2>/dev/null || true
@@ -25,6 +25,7 @@ jobs:
           cp -r "$SDK_DIR/Core" "$SDK_DIR/Framework" app/src/main/cpp/CubismSdkForNative/
           rm -rf sdk_temp
 
+          # Buat icon launcher
           mkdir -p app/src/main/res/mipmap-anydpi-v26
           cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -37,6 +38,25 @@ jobs:
           </vector>
           EOF
           cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+          # Perbaiki tag <circle> ilegal di semua XML drawable ke <path> valid
+          python3 -c '
+          import glob, re
+          for f in glob.glob("app/src/main/res/drawable/*.xml"):
+              txt = open(f).read()
+              if "<circle" in txt:
+                  def repl(m):
+                      s = m.group(0)
+                      cx = float(re.search(r"cx=\"([^\"]+)\"", s).group(1))
+                      cy = float(re.search(r"cy=\"([^\"]+)\"", s).group(1))
+                      r = float(re.search(r"r=\"([^\"]+)\"", s).group(1))
+                      fill = re.search(r"fillColor=\"([^\"]+)\"", s)
+                      fc = f"android:fillColor=\"{fill.group(1)}\" " if fill else ""
+                      d = f"M {cx-r},{cy} a {r},{r} 0 1,0 {2*r},0 a {r},{r} 0 1,0 {-2*r},0"
+                      return f"<path {fc}android:pathData=\"{d}\"/>"
+                  txt = re.sub(r"<circle[^>]*/>", repl, txt)
+                  open(f, "w").write(txt)
+          '
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
