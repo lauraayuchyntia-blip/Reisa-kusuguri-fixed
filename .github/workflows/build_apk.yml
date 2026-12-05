@@ -31,12 +31,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle Wrapper
+      - name: Setup Gradle Wrapper & AndroidX
         run: |
           if [ ! -f "gradlew" ]; then
             gradle wrapper --gradle-version 8.5
           fi
           chmod +x gradlew
+          echo "android.useAndroidX=true" > gradle.properties
+          echo "android.enableJetifier=true" >> gradle.properties
 
       - name: Set NDK env
         run: |
@@ -62,4 +64,3 @@ jobs:
           name: Reisa-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-          
