@@ -21,10 +21,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ── 3. NDK (pakai NDK yang pre-installed, versi terbaru) ──────────
+      # ── 3. NDK (pre-installed di ubuntu-latest) ───────────────────────
       - name: Set NDK env
         run: |
-          # Pakai NDK yang sudah ada di runner
           NDK_PATH="$(ls -d $ANDROID_SDK_ROOT/ndk/* 2>/dev/null | sort -V | tail -1)"
           if [ -z "$NDK_PATH" ]; then
             echo "ERROR: NDK not found"
@@ -33,50 +32,45 @@ jobs:
           fi
           echo "ANDROID_NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
           echo "NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
-          echo "NDK found: $NDK_PATH"
-          $NDK_PATH/ndk-build --version 2>/dev/null || true
+          echo "NDK: $NDK_PATH"
 
-      # ── 4. Download stb_image (texture loader, public domain) ─────────
+      # ── 4. Download stb_image ─────────────────────────────────────────
       - name: Download stb_image.h
         run: |
           curl -fsSL \
             "https://raw.githubusercontent.com/nothings/stb/master/stb_image.h" \
             -o app/src/main/cpp/stb_image.h
-          echo "stb_image.h downloaded ($(wc -c < app/src/main/cpp/stb_image.h) bytes)"
+          echo "stb_image.h: $(wc -c < app/src/main/cpp/stb_image.h) bytes"
 
-      # ── 5. Patch live2d_jni.cpp: aktifkan stb_image ──────────────────
+      # ── 5. Aktifkan stb_image di live2d_jni.cpp ───────────────────────
       - name: Enable stb_image in JNI
         run: |
-          # Prepend defines sebelum include pertama
           sed -i '1s|^|#define STB_IMAGE_IMPLEMENTATION\n#define STB_IMAGE_INCLUDED\n#include "stb_image.h"\n\n|' \
             app/src/main/cpp/live2d_jni.cpp
-          head -5 app/src/main/cpp/live2d_jni.cpp
+          head -4 app/src/main/cpp/live2d_jni.cpp
 
       # ── 6. Verifikasi Live2D SDK ──────────────────────────────────────
       - name: Check Live2D SDK
         run: |
           SDK_DIR="app/src/main/cpp/CubismSdkForNative"
-          CORE_H="$SDK_DIR/Core/include/CubismFramework.hpp"
+
+          # Core/include hanya punya Live2DCubismCore.h (bukan CubismFramework.hpp)
+          CORE_H="$SDK_DIR/Core/include/Live2DCubismCore.h"
+          # CubismFramework.hpp ada di Framework/src/
+          FW_H="$SDK_DIR/Framework/src/CubismFramework.hpp"
           CORE_A="$SDK_DIR/Core/lib/android/arm64-v8a/libLive2DCubismCore.a"
 
-          if [ ! -f "$CORE_H" ]; then
-            echo "ERROR: $CORE_H tidak ada"
-            echo "Struktur yang diharapkan:"
-            echo "  $SDK_DIR/Core/include/CubismFramework.hpp"
-            echo "  $SDK_DIR/Core/lib/android/arm64-v8a/libLive2DCubismCore.a"
-            echo "  $SDK_DIR/Framework/src/**/*.cpp"
-            exit 1
-          fi
+          for f in "$CORE_H" "$FW_H" "$CORE_A"; do
+            if [ ! -f "$f" ]; then
+              echo "ERROR: tidak ada $f"
+              exit 1
+            fi
+            echo "OK: $f"
+          done
 
-          if [ ! -f "$CORE_A" ]; then
-            echo "ERROR: $CORE_A tidak ada"
-            exit 1
-          fi
-
-          FRAMEWORK_SRC=$(find "$SDK_DIR/Framework/src" -name "*.cpp" | wc -l)
-          echo "✅ Core header: OK"
-          echo "✅ Core .a: $(du -h $CORE_A | cut -f1)"
-          echo "✅ Framework .cpp files: $FRAMEWORK_SRC"
+          CPP_COUNT=$(find "$SDK_DIR/Framework/src" -name "*.cpp" | wc -l)
+          echo "Framework .cpp files: $CPP_COUNT"
+          echo "Core .a size: $(du -h $CORE_A | cut -f1)"
 
       # ── 7. Gradle permission ─────────────────────────────────────────
       - name: Grant Gradle permission
@@ -84,11 +78,7 @@ jobs:
 
       # ── 8. Build debug APK ───────────────────────────────────────────
       - name: Build Debug APK
-        run: |
-          ./gradlew assembleDebug \
-            --no-daemon \
-            --stacktrace \
-            --info 2>&1 | tail -60
+        run: ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tail -80
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           NDK_HOME: ${{ env.NDK_HOME }}
