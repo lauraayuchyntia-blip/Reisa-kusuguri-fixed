@@ -163,12 +163,17 @@ public:
     // ── Surface changed ───────────────────────
     void OnSurfaceChanged(int w, int h) {
         mWidth = w; mHeight = h;
-        if (!mInitialized) return;
+        if (!mInitialized || !mModel) return;
         auto* renderer = mModel->GetRenderer<CubismRenderer>();
-        // Orthographic projection: fit model to screen
-        float ratio = (float)w / (float)h;
+        if (!renderer) return;
+
         CubismMatrix44 proj;
-        proj.Scale(1.0f / ratio, 1.0f);
+        float ratio = (float)w / (float)h;
+        if (w > h) {
+            proj.Scale(1.0f / ratio, 1.0f);
+        } else {
+            proj.Scale(1.0f, ratio);
+        }
         renderer->SetMvpMatrix(&proj);
     }
 
@@ -203,12 +208,21 @@ public:
         // Apply vertex updates
         coreModel->Update();
 
+        // Enable alpha blending & configure render state for Cubism SDK 5
         glViewport(0, 0, mWidth, mHeight);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
         auto* renderer = dynamic_cast<CubismRenderer_OpenGLES2*>(
             mModel->GetRenderer<CubismRenderer>()
         );
-        if (renderer) renderer->DrawModel();
+        if (renderer) {
+            GLint currentFbo = 0;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &currentFbo);
+            int viewport[4] = {0, 0, mWidth, mHeight};
+            renderer->SetRenderState(static_cast<GLuint>(currentFbo), viewport);
+            renderer->DrawModel();
+        }
     }
 
     // ── Motion ────────────────────────────────
@@ -235,7 +249,7 @@ public:
         );
         if (!motion) return false;
 
-        mMotionMgr.StartMotionPriority(motion, false, priority);
+        mMotionMgr.StartMotionPriority(motion, true, priority);
         mIdleTimer = 0.f; // reset idle timer on explicit play
         return true;
     }
