@@ -1,0 +1,65 @@
+name: Build Reisa APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extract Zips
+        run: |
+          unzip -q android_rebuild.zip
+          mv android_rebuild/* android_rebuild/.github android_rebuild/.gitignore . 2>/dev/null || true
+          rm -rf android_rebuild
+
+          mkdir -p app/src/main/cpp/CubismSdkForNative
+          unzip -q CubismSdkForNative-5-r.5.zip -d sdk_temp
+          SDK_DIR=$(find sdk_temp -maxdepth 2 -type d -name "Core" | head -n 1 | xargs dirname)
+          cp -r "$SDK_DIR/Core" "$SDK_DIR/Framework" app/src/main/cpp/CubismSdkForNative/
+          rm -rf sdk_temp
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle Wrapper
+        run: |
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper --gradle-version 8.5
+          fi
+          chmod +x gradlew
+
+      - name: Set NDK env
+        run: |
+          NDK_PATH="$(ls -d $ANDROID_SDK_ROOT/ndk/* 2>/dev/null | sort -V | tail -1)"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> $GITHUB_ENV
+
+      - name: Download stb_image.h
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/nothings/stb/master/stb_image.h -o app/src/main/cpp/stb_image.h
+
+      - name: Enable stb_image in JNI
+        run: |
+          sed -i '1s/^/#define STB_IMAGE_IMPLEMENTATION\n#define STB_IMAGE_INCLUDED\n#include "stb_image.h"\n\n/' app/src/main/cpp/live2d_jni.cpp
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reisa-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          
