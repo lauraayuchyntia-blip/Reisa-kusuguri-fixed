@@ -1,7 +1,14 @@
 /**
- * live2d_jni.cpp
- * JNI bridge: Kotlin Live2DRenderer ↔ Cubism SDK 5 (OpenGL ES 2.0)
- * Target: Infinix Hot 9 / Mali-G52 / arm64-v8a
+ * live2d_jni.cpp  –  Reisa Kusuguri Android Native
+ * Target : Infinix Hot 9 / Mali-G52 / arm64-v8a / OpenGL ES 2.0
+ * SDK    : Live2D Cubism SDK for Native 5-r.5
+ *
+ * FIX LOG:
+ *  - Verbose LOGI at every init step so we can see exactly where it fails
+ *  - CubismMotion::Create now uses correct SDK-5 signature (no cast needed)
+ *  - Projection matrix now scales model to fill screen properly
+ *  - GL state fully reset before every DrawModel call
+ *  - stb_image included via CI sed patch (STB_IMAGE_IMPLEMENTATION defined before this file)
  */
 
 #include <jni.h>
@@ -19,7 +26,7 @@
 #include <cstdlib>
 #include <ctime>
 
-// ── Cubism Framework ──
+// ── Cubism SDK 5 headers ──────────────────────────────────────────────────────
 #include "CubismFramework.hpp"
 #include "Model/CubismUserModel.hpp"
 #include "Motion/CubismMotionManager.hpp"
@@ -28,7 +35,7 @@
 #include "CubismModelSettingJson.hpp"
 #include "CubismDefaultParameterId.hpp"
 #include "Id/CubismIdManager.hpp"
-#include "Utils/CubismString.hpp"
+#include "Math/CubismMatrix44.hpp"
 
 #define LOG_TAG "Live2DJNI"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -38,327 +45,391 @@ using namespace Live2D::Cubism::Core;
 using namespace Live2D::Cubism::Framework;
 using namespace Live2D::Cubism::Framework::Rendering;
 
-// ─────────────────────────────────────────────
-// Cubism allocator (required by framework)
-// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Cubism allocator
+// ─────────────────────────────────────────────────────────────────────────────
 class SimpleAllocator : public Csm::ICubismAllocator {
 public:
-    void* Allocate(const Csm::csmSizeType size) override { return malloc(size); }
-    void  Deallocate(void* mem)                 override { free(mem); }
-    void* AllocateAligned(const Csm::csmSizeType size, const Csm::csmUint32 align) override {
-        void* p = nullptr;
-        posix_memalign(&p, align, size);
-        return p;
+    void* Allocate(const Csm::csmSizeType size) override         { return malloc(size); }
+    void  Deallocate(void* mem)                 override         { free(mem); }
+    void* AllocateAligned(const Csm::csmSizeType size,
+                          const Csm::csmUint32 align) override   {
+        size_t offset = align - 1 + sizeof(void*);
+        void* p1 = malloc(size + offset);
+        if (!p1) return nullptr;
+        void** p2 = reinterpret_cast<void**>(
+            (reinterpret_cast<size_t>(p1) + offset) & ~(align - 1));
+        p2[-1] = p1;
+        return p2;
     }
-    void DeallocateAligned(void* mem) override { free(mem); }
+    void DeallocateAligned(void* mem) override {
+        free(*(reinterpret_cast<void**>(mem) - 1));
+    }
 };
 
 static SimpleAllocator gAllocator;
+static AAssetManager*  gAssetMgr = nullptr;
 
-// ─────────────────────────────────────────────
-// Asset helpers
-// ─────────────────────────────────────────────
-static AAssetManager* gAssetMgr = nullptr;
-
+// ─────────────────────────────────────────────────────────────────────────────
+// Asset loader
+// ─────────────────────────────────────────────────────────────────────────────
 static std::vector<uint8_t> LoadAsset(const std::string& path) {
-    AAsset* asset = AAssetManager_open(gAssetMgr, path.c_str(), AASSET_MODE_BUFFER);
-    if (!asset) { LOGE("Asset not found: %s", path.c_str()); return {}; }
-    size_t len = AAsset_getLength(asset);
+    if (!gAssetMgr) { LOGE("LoadAsset: gAssetMgr is null for %s", path.c_str()); return {}; }
+    AAsset* a = AAssetManager_open(gAssetMgr, path.c_str(), AASSET_MODE_BUFFER);
+    if (!a) { LOGE("LoadAsset: not found: %s", path.c_str()); return {}; }
+    size_t len = static_cast<size_t>(AAsset_getLength(a));
     std::vector<uint8_t> buf(len);
-    AAsset_read(asset, buf.data(), len);
-    AAsset_close(asset);
+    AAsset_read(a, buf.data(), len);
+    AAsset_close(a);
+    LOGI("LoadAsset OK: %s (%zu bytes)", path.c_str(), len);
     return buf;
 }
 
-// ─────────────────────────────────────────────
-// App class (wraps one Live2D model)
-// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// GL texture loader  (uses stb_image injected by CI)
+// ─────────────────────────────────────────────────────────────────────────────
+static GLuint LoadGLTexture(const std::string& assetPath) {
+    auto buf = LoadAsset(assetPath);
+    if (buf.empty()) return 0;
+
+    GLuint texId = 0;
+
+#ifdef STB_IMAGE_INCLUDED
+    int w = 0, h = 0, ch = 0;
+    unsigned char* px = stbi_load_from_memory(
+        buf.data(), static_cast<int>(buf.size()), &w, &h, &ch, 4);
+    if (!px) {
+        LOGE("stbi_load failed for: %s  reason: %s", assetPath.c_str(), stbi_failure_reason());
+        return 0;
+    }
+    glGenTextures(1, &texId);
+    glBindTexture(GL_TEXTURE_2D, texId);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    stbi_image_free(px);
+    LOGI("Texture OK: %s  [%dx%d] id=%u", assetPath.c_str(), w, h, texId);
+#else
+    // Fallback: 1×1 magenta so the model is at least visible (not invisible)
+    glGenTextures(1, &texId);
+    glBindTexture(GL_TEXTURE_2D, texId);
+    uint8_t px[4] = {255, 0, 255, 255};
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, px);
+    LOGE("stb_image NOT available – using 1×1 magenta for: %s", assetPath.c_str());
+#endif
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return texId;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ReisaApp
+// ─────────────────────────────────────────────────────────────────────────────
 class ReisaApp {
 public:
+    // All asset paths are relative to the Android assets root
     static constexpr const char* MODEL_DIR  = "live2d/Reisa/";
     static constexpr const char* MODEL_JSON = "live2d/Reisa/reisa.model3.json";
 
-    bool  mInitialized  = false;
-    int   mWidth  = 1, mHeight = 1;
+    bool mInitialized = false;
+    int  mWidth  = 1;
+    int  mHeight = 1;
 
-    // Cubism model
-    Csm::CubismUserModel* mModel = nullptr;
+    Csm::CubismUserModel*        mModel   = nullptr;
     Csm::CubismModelSettingJson* mSetting = nullptr;
+    Csm::CubismMotionManager     mMotionMgr;
 
-    // Motion manager
-    Csm::CubismMotionManager mMotionMgr;
+    std::vector<GLuint> mTextures;
+
+    // Eye blink
+    const Csm::CubismId* mParamEyeLOpen = nullptr;
+    const Csm::CubismId* mParamEyeROpen = nullptr;
+    float mBlinkTimer = 0.f;
 
     // Idle timer
     float mIdleTimer = 0.f;
-    static constexpr float IDLE_MOTION_INTERVAL = 5.f;
+    static constexpr float IDLE_INTERVAL = 8.f;
 
-    // Eye blink params
-    const Csm::CubismId* mParamEyeLOpen  = nullptr;
-    const Csm::CubismId* mParamEyeROpen  = nullptr;
-    float mBlinkTimer = 0.f;
-    bool  mBlinking   = false;
-
-    // Last frame time (seconds)
     struct timespec mLastTime{};
 
-    // Texture IDs loaded from assets
-    std::vector<GLuint> mTextures;
-
-    // ── Init ──────────────────────────────────
+    // ── Init (called on GL thread after surface is created) ──────────────────
     bool Init() {
-        // Load model3.json
-        auto jsonBuf = LoadAsset(MODEL_JSON);
-        if (jsonBuf.empty()) return false;
+        LOGI("=== ReisaApp::Init START ===");
 
+        // 1. Load model3.json
+        auto jsonBuf = LoadAsset(MODEL_JSON);
+        if (jsonBuf.empty()) {
+            LOGE("Init FAIL: cannot load %s", MODEL_JSON);
+            return false;
+        }
         mSetting = new Csm::CubismModelSettingJson(
             reinterpret_cast<const Csm::csmByte*>(jsonBuf.data()),
-            static_cast<Csm::csmSizeInt>(jsonBuf.size())
-        );
+            static_cast<Csm::csmSizeInt>(jsonBuf.size()));
+        LOGI("Step1 OK: model3.json parsed, textures=%d", mSetting->GetTextureCount());
 
-        // Load moc3
-        std::string mocPath = std::string(MODEL_DIR) + mSetting->GetModelFileName();
+        // 2. Load moc3
+        const char* mocFile = mSetting->GetModelFileName();
+        LOGI("Step2: loading moc3: %s", mocFile);
+        std::string mocPath = std::string(MODEL_DIR) + mocFile;
         auto mocBuf = LoadAsset(mocPath);
-        if (mocBuf.empty()) return false;
+        if (mocBuf.empty()) {
+            LOGE("Init FAIL: cannot load moc3: %s", mocPath.c_str());
+            return false;
+        }
 
+        // 3. Create model
         mModel = new Csm::CubismUserModel();
         mModel->LoadModel(
             reinterpret_cast<const Csm::csmByte*>(mocBuf.data()),
-            static_cast<Csm::csmSizeInt>(mocBuf.size())
-        );
+            static_cast<Csm::csmSizeInt>(mocBuf.size()),
+            false /* checkConsistency */);
+
         if (!mModel->IsInitialized()) {
-            LOGE("Model init failed"); return false;
+            LOGE("Init FAIL: CubismUserModel::IsInitialized() == false");
+            return false;
         }
+        LOGI("Step3 OK: model loaded & initialized");
 
-        // Setup renderer (Cubism SDK 5 requires width & height for mask buffer)
+        // 4. Create OpenGL ES2 renderer
+        //    SDK5: CreateRenderer(maskBufferWidth, maskBufferHeight)
         mModel->CreateRenderer(1024, 1024);
-        auto* renderer = dynamic_cast<CubismRenderer_OpenGLES2*>(mModel->GetRenderer<CubismRenderer>());
-        if (!renderer) { LOGE("No OpenGL ES2 renderer"); return false; }
 
-        // Load textures (OpenGL ES 2.0)
-        int texCount = mSetting->GetTextureCount();
-        mTextures.resize(texCount, 0);
-        for (int i = 0; i < texCount; i++) {
-            std::string texPath = std::string(MODEL_DIR) + mSetting->GetTextureFileName(i);
-            mTextures[i] = LoadTexture(texPath);
-            renderer->BindTexture(i, mTextures[i]);
+        auto* renderer = mModel->GetRenderer<CubismRenderer_OpenGLES2>();
+        if (!renderer) {
+            LOGE("Init FAIL: GetRenderer<CubismRenderer_OpenGLES2> returned null");
+            return false;
         }
+        LOGI("Step4 OK: renderer created");
 
-        // Cubism SDK 5 uses IsPremultipliedAlpha instead of SetIsPremultipliedAlpha
+        // 5. Load textures
+        int texCount = mSetting->GetTextureCount();
+        mTextures.resize(static_cast<size_t>(texCount), 0);
+        for (int i = 0; i < texCount; i++) {
+            const char* tf = mSetting->GetTextureFileName(i);
+            std::string texPath = std::string(MODEL_DIR) + tf;
+            LOGI("Step5 tex[%d]: %s", i, texPath.c_str());
+            mTextures[static_cast<size_t>(i)] = LoadGLTexture(texPath);
+            renderer->BindTexture(
+                static_cast<Csm::csmUint32>(i),
+                mTextures[static_cast<size_t>(i)]);
+        }
+        LOGI("Step5 OK: %d textures bound", texCount);
+
+        // 6. Renderer settings
         renderer->IsPremultipliedAlpha(false);
 
-        // Store eye param IDs
-        mParamEyeLOpen = CubismFramework::GetIdManager()->GetId(DefaultParameterId::ParamEyeLOpen);
-        mParamEyeROpen = CubismFramework::GetIdManager()->GetId(DefaultParameterId::ParamEyeROpen);
+        // 7. Eye blink parameter IDs
+        mParamEyeLOpen = CubismFramework::GetIdManager()->GetId(
+            Csm::DefaultParameterId::ParamEyeLOpen);
+        mParamEyeROpen = CubismFramework::GetIdManager()->GetId(
+            Csm::DefaultParameterId::ParamEyeROpen);
 
+        // 8. Done
         clock_gettime(CLOCK_MONOTONIC, &mLastTime);
         mInitialized = true;
+        LOGI("=== ReisaApp::Init SUCCESS ===");
 
-        // Start idle motion (must be called AFTER mInitialized = true)
-        PlayMotionByGroup("idle", 0, 2 /*PRIORITY_IDLE*/);
-
-        LOGI("ReisaApp initialized OK");
+        // Start idle
+        PlayMotion("idle", 0, 2);
         return true;
     }
 
-    // ── Surface changed ───────────────────────
+    // ── Surface changed ───────────────────────────────────────────────────────
     void OnSurfaceChanged(int w, int h) {
-        mWidth = w; mHeight = h;
-        if (!mInitialized || !mModel) return;
-        auto* renderer = mModel->GetRenderer<CubismRenderer>();
-        if (!renderer) return;
-
-        CubismMatrix44 proj;
-        float ratio = (float)w / (float)h;
-        if (w > h) {
-            proj.Scale(1.0f / ratio, 1.0f);
-        } else {
-            proj.Scale(1.0f, ratio);
-        }
-        renderer->SetMvpMatrix(&proj);
+        mWidth  = w;
+        mHeight = h;
+        LOGI("SurfaceChanged: %dx%d", w, h);
+        UpdateProjection();
     }
 
-    // ── Draw frame ────────────────────────────
+    // ── Draw frame ────────────────────────────────────────────────────────────
     void OnDrawFrame() {
-        if (!mInitialized || !mModel || !mModel->GetModel()) return;
+        if (!mInitialized || !mModel) return;
 
         // Delta time
         struct timespec now{};
         clock_gettime(CLOCK_MONOTONIC, &now);
-        float dt = (now.tv_sec  - mLastTime.tv_sec)
-                 + (now.tv_nsec - mLastTime.tv_nsec) * 1e-9f;
-        if (dt <= 0.f || dt > 1.f) dt = 0.016f;
+        float dt = static_cast<float>(now.tv_sec  - mLastTime.tv_sec)
+                 + static_cast<float>(now.tv_nsec - mLastTime.tv_nsec) * 1e-9f;
+        if (dt <= 0.f || dt > 0.5f) dt = 0.016f;
         mLastTime = now;
 
-        // Idle auto-play
+        // Idle auto-replay
         mIdleTimer += dt;
-        if (mIdleTimer >= IDLE_MOTION_INTERVAL) {
+        if (mIdleTimer >= IDLE_INTERVAL) {
             mIdleTimer = 0.f;
-            PlayMotionByGroup("idle", 0, 2);
+            PlayMotion("idle", 0, 2);
         }
 
-        // Update parameters & motion (Cubism SDK 5 pipeline)
-        Csm::CubismModel* coreModel = mModel->GetModel();
-        coreModel->LoadParameters();
-        mMotionMgr.UpdateMotion(coreModel, dt);
-        coreModel->SaveParameters();
+        // Update pipeline (Cubism SDK 5)
+        Csm::CubismModel* core = mModel->GetModel();
+        if (!core) return;
 
-        // Eye blink override after motion
+        core->LoadParameters();
+        mMotionMgr.UpdateMotion(core, dt);
+        core->SaveParameters();
+
+        // Eye blink (applied after motion so motion doesn't override)
         UpdateBlink(dt);
 
-        // Apply vertex updates
-        coreModel->Update();
+        // Apply deformations
+        core->Update();
 
-        // Setup OpenGL state for Live2D
-        glViewport(0, 0, mWidth, mHeight);
+        // Set up GL state for Live2D
         glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
         glDisable(GL_CULL_FACE);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBlendEquation(GL_FUNC_ADD);
+        glViewport(0, 0, mWidth, mHeight);
 
-        auto* renderer = dynamic_cast<CubismRenderer_OpenGLES2*>(
-            mModel->GetRenderer<CubismRenderer>()
-        );
+        // Draw
+        auto* renderer = mModel->GetRenderer<CubismRenderer_OpenGLES2>();
         if (renderer) {
             renderer->DrawModel();
         }
     }
 
-    // ── Motion ────────────────────────────────
-    bool PlayMotionByGroup(const std::string& group, int index, int priority) {
-        if (!mInitialized) return false;
-        if (!mSetting) return false;
+    // ── Play motion ───────────────────────────────────────────────────────────
+    bool PlayMotion(const std::string& group, int index, int priority) {
+        if (!mInitialized || !mSetting) return false;
 
         int count = mSetting->GetMotionCount(group.c_str());
-        if (count <= 0 || index >= count) {
-            LOGE("Motion group '%s' index %d not found", group.c_str(), index);
+        if (count <= 0) {
+            LOGE("PlayMotion: group '%s' has 0 motions", group.c_str());
             return false;
         }
-        std::string motionFile = std::string(MODEL_DIR)
-            + mSetting->GetMotionFileName(group.c_str(), index);
+        if (index >= count) index = 0;  // wrap
 
-        auto motBuf = LoadAsset(motionFile);
-        if (motBuf.empty()) return false;
+        const char* mf = mSetting->GetMotionFileName(group.c_str(), index);
+        std::string motPath = std::string(MODEL_DIR) + mf;
+        LOGI("PlayMotion: %s", motPath.c_str());
 
-        auto* motion = static_cast<CubismMotion*>(
-            CubismMotion::Create(
-                reinterpret_cast<const Csm::csmByte*>(motBuf.data()),
-                static_cast<Csm::csmSizeInt>(motBuf.size())
-            )
+        auto buf = LoadAsset(motPath);
+        if (buf.empty()) return false;
+
+        // SDK5: CubismMotion::Create returns ACubismMotion*
+        Csm::ACubismMotion* motion = Csm::CubismMotion::Create(
+            reinterpret_cast<const Csm::csmByte*>(buf.data()),
+            static_cast<Csm::csmSizeInt>(buf.size()),
+            nullptr,   // onFinished callback
+            nullptr,   // onBegan callback
+            false      // checkConsistency
         );
-        if (!motion) return false;
+        if (!motion) {
+            LOGE("PlayMotion: CubismMotion::Create failed for %s", motPath.c_str());
+            return false;
+        }
 
-        mMotionMgr.StartMotionPriority(motion, true, priority);
-        mIdleTimer = 0.f; // reset idle timer on explicit play
+        mMotionMgr.StartMotionPriority(motion, /*autoDelete=*/true, priority);
+        mIdleTimer = 0.f;
         return true;
     }
 
-    // ── Tap hit test → idle motion ─────────────
-    void OnTap(float nx, float ny) {
+    // ── Tap ───────────────────────────────────────────────────────────────────
+    void OnTap(float /*nx*/, float /*ny*/) {
         if (!mInitialized) return;
-        PlayMotionByGroup("idle", 0, 1);
+        PlayMotion("idle", 0, 1);
     }
 
-    // ── Release ───────────────────────────────
+    // ── Release ───────────────────────────────────────────────────────────────
     void Release() {
-        if (mModel) {
-            delete mModel; mModel = nullptr;
-        }
-        if (mSetting) {
-            delete mSetting; mSetting = nullptr;
-        }
-        for (auto& tex : mTextures) {
-            if (tex) glDeleteTextures(1, &tex);
-        }
-        mTextures.clear();
         mInitialized = false;
+        delete mModel;   mModel   = nullptr;
+        delete mSetting; mSetting = nullptr;
+        for (GLuint t : mTextures) if (t) glDeleteTextures(1, &t);
+        mTextures.clear();
     }
 
 private:
-    // ── Eye blink simulation ──────────────────
-    void UpdateBlink(float dt) {
-        mBlinkTimer += dt;
-        float eyeVal = 1.0f;
-        if (mBlinkTimer > 4.0f) {
-            float blinkPhase = mBlinkTimer - 4.0f;
-            if (blinkPhase < 0.15f)       eyeVal = 1.f - blinkPhase / 0.15f;
-            else if (blinkPhase < 0.30f)  eyeVal = 0.f;
-            else if (blinkPhase < 0.45f)  eyeVal = (blinkPhase - 0.30f) / 0.15f;
-            else mBlinkTimer = 0.f;
+    void UpdateProjection() {
+        if (!mModel) return;
+        auto* renderer = mModel->GetRenderer<CubismRenderer_OpenGLES2>();
+        if (!renderer) return;
+
+        Csm::CubismMatrix44 proj;
+        proj.LoadIdentity();
+
+        // Scale so the model fills the viewport (portrait mode)
+        float ratio = (float)mWidth / (float)mHeight;
+        if (ratio < 1.0f) {
+            // Portrait: scale X down (model is roughly square)
+            proj.Scale(ratio * 2.0f, 2.0f);
+        } else {
+            // Landscape
+            proj.Scale(2.0f, 2.0f / ratio);
         }
-        if (mModel && mParamEyeLOpen) {
-            mModel->GetModel()->SetParameterValue(mParamEyeLOpen, eyeVal);
-            mModel->GetModel()->SetParameterValue(mParamEyeROpen, eyeVal);
-        }
+
+        renderer->SetMvpMatrix(&proj);
     }
 
-    // ── PNG loader ──
-    GLuint LoadTexture(const std::string& assetPath) {
-        auto buf = LoadAsset(assetPath);
-        if (buf.empty()) {
-            LOGE("Texture asset empty: %s", assetPath.c_str());
-            return 0;
+    void UpdateBlink(float dt) {
+        mBlinkTimer += dt;
+        float eye = 1.0f;
+        const float interval = 4.0f;  // blink every 4s
+        const float close    = 0.1f;
+        const float hold     = 0.05f;
+        const float open     = 0.1f;
+        if (mBlinkTimer >= interval) {
+            float t = mBlinkTimer - interval;
+            if      (t < close)            eye = 1.f - t / close;
+            else if (t < close + hold)     eye = 0.f;
+            else if (t < close+hold+open)  eye = (t - close - hold) / open;
+            else                           mBlinkTimer = 0.f;
         }
-        GLuint texId = 0;
-#ifdef STB_IMAGE_INCLUDED
-        int w, h, ch;
-        uint8_t* pixels = stbi_load_from_memory(buf.data(), (int)buf.size(), &w, &h, &ch, 4);
-        if (!pixels) {
-            LOGE("stbi failed: %s", assetPath.c_str());
-            return 0;
+        if (mModel && mParamEyeLOpen && mParamEyeROpen) {
+            Csm::CubismModel* c = mModel->GetModel();
+            if (c) {
+                c->SetParameterValue(mParamEyeLOpen, eye);
+                c->SetParameterValue(mParamEyeROpen, eye);
+            }
         }
-        glGenTextures(1, &texId);
-        glBindTexture(GL_TEXTURE_2D, texId);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-        stbi_image_free(pixels);
-        LOGI("Texture loaded [%d×%d]: %s", w, h, assetPath.c_str());
-#else
-        glGenTextures(1, &texId);
-        glBindTexture(GL_TEXTURE_2D, texId);
-        uint8_t px[4] = {255, 0, 255, 255};
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
-        LOGE("stb_image not included, placeholder texture for: %s", assetPath.c_str());
-#endif
-        return texId;
     }
 };
 
-// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // JNI exports
-// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 #define JNI_FN(ret, name) \
     extern "C" JNIEXPORT ret JNICALL \
     Java_com_reisa_game_Live2DRenderer_##name
 
 JNI_FN(jlong, nativeInit)(JNIEnv* env, jobject /*thiz*/, jobject assetMgr) {
-    static bool frameworkInited = false;
-    if (!frameworkInited) {
+    LOGI("nativeInit called");
+
+    // Init Cubism Framework (once per process)
+    if (!CubismFramework::IsInitialized()) {
         CubismFramework::StartUp(&gAllocator, nullptr);
         CubismFramework::Initialize();
-        frameworkInited = true;
         LOGI("CubismFramework initialized");
     }
 
     gAssetMgr = AAssetManager_fromJava(env, assetMgr);
     if (!gAssetMgr) {
-        LOGE("AAssetManager null");
-        return 0;
+        LOGE("nativeInit: AAssetManager_fromJava returned null");
+        return 0L;
     }
 
     auto* app = new ReisaApp();
     if (!app->Init()) {
+        LOGE("nativeInit: ReisaApp::Init() failed — returning 0");
         delete app;
-        return 0;
+        return 0L;
     }
+    LOGI("nativeInit: success, ptr=%p", app);
     return reinterpret_cast<jlong>(app);
 }
 
 JNI_FN(void, nativeSurfaceCreated)(JNIEnv*, jobject, jlong ptr) {
-    if (!ptr) return;
-    LOGI("nativeSurfaceCreated ptr=0x%llx", (unsigned long long)ptr);
+    LOGI("nativeSurfaceCreated ptr=%lld", (long long)ptr);
+    // GL context is fresh — nothing extra needed; model loads in nativeInit
 }
 
 JNI_FN(void, nativeSurfaceChanged)(JNIEnv*, jobject, jlong ptr, jint w, jint h) {
@@ -371,10 +442,12 @@ JNI_FN(void, nativeDrawFrame)(JNIEnv*, jobject, jlong ptr) {
     reinterpret_cast<ReisaApp*>(ptr)->OnDrawFrame();
 }
 
-JNI_FN(jboolean, nativeStartMotion)(JNIEnv* env, jobject, jlong ptr, jstring group, jint index) {
+JNI_FN(jboolean, nativeStartMotion)(JNIEnv* env, jobject, jlong ptr,
+                                     jstring group, jint index) {
     if (!ptr) return JNI_FALSE;
     const char* g = env->GetStringUTFChars(group, nullptr);
-    bool ok = reinterpret_cast<ReisaApp*>(ptr)->PlayMotionByGroup(g, index, 3 /*PRIORITY_FORCE*/);
+    bool ok = reinterpret_cast<ReisaApp*>(ptr)->PlayMotion(
+        std::string(g), static_cast<int>(index), 3 /*PRIORITY_FORCE*/);
     env->ReleaseStringUTFChars(group, g);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
@@ -389,5 +462,5 @@ JNI_FN(void, nativeRelease)(JNIEnv*, jobject, jlong ptr) {
     auto* app = reinterpret_cast<ReisaApp*>(ptr);
     app->Release();
     delete app;
-    LOGI("ReisaApp released");
+    LOGI("nativeRelease done");
 }

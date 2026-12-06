@@ -1,26 +1,30 @@
 package com.reisa.game
 
-import android.content.Context
+import android.content.res.AssetManager
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
+import android.util.Log
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-class Live2DRenderer(private val context: Context) : GLSurfaceView.Renderer {
+class Live2DRenderer(private val assetManager: AssetManager) : GLSurfaceView.Renderer {
 
-    private var appPtr: Long = 0
+    private var appPtr: Long = 0L
     var autoMode: Boolean = false
     var tapCount: Int = 0
     private var paused = false
+    private var surfaceWidth = 0
+    private var surfaceHeight = 0
 
     companion object {
+        private const val TAG = "Live2DRenderer"
         init {
             System.loadLibrary("live2d_jni")
         }
     }
 
-    // Native JNI calls
-    private external fun nativeInit(assetManager: android.content.res.AssetManager): Long
+    // ── JNI declarations ──────────────────────────────────────────────────────
+    private external fun nativeInit(assetManager: AssetManager): Long
     private external fun nativeSurfaceCreated(ptr: Long)
     private external fun nativeSurfaceChanged(ptr: Long, width: Int, height: Int)
     private external fun nativeDrawFrame(ptr: Long)
@@ -28,25 +32,53 @@ class Live2DRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private external fun nativeOnTap(ptr: Long, x: Float, y: Float)
     private external fun nativeRelease(ptr: Long)
 
+    // ── GLSurfaceView.Renderer ────────────────────────────────────────────────
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        Log.i(TAG, "onSurfaceCreated")
         GLES20.glClearColor(0f, 0f, 0f, 1f)
-        appPtr = nativeInit(context.assets)
-        nativeSurfaceCreated(appPtr)
+
+        // Release old context if any (surface recreated)
+        if (appPtr != 0L) {
+            nativeRelease(appPtr)
+            appPtr = 0L
+        }
+
+        // Init Live2D — GL context is fully ready here
+        appPtr = nativeInit(assetManager)
+        if (appPtr == 0L) {
+            Log.e(TAG, "nativeInit returned 0 — model failed to load! Check logcat for Live2DJNI tags")
+        } else {
+            Log.i(TAG, "nativeInit OK, ptr=$appPtr")
+            nativeSurfaceCreated(appPtr)
+        }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        Log.i(TAG, "onSurfaceChanged: ${width}x${height}")
+        surfaceWidth = width
+        surfaceHeight = height
         GLES20.glViewport(0, 0, width, height)
-        if (appPtr != 0L) nativeSurfaceChanged(appPtr, width, height)
+        if (appPtr != 0L) {
+            nativeSurfaceChanged(appPtr, width, height)
+        }
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        if (paused || appPtr == 0L) return
+        if (paused) return
+
+        // Clear with black background
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+
+        if (appPtr == 0L) return
         nativeDrawFrame(appPtr)
     }
 
+    // ── Public API (called from GL thread via queueEvent) ────────────────────
     fun startMotion(group: String, index: Int) {
-        if (appPtr != 0L) nativeStartMotion(appPtr, group, index)
+        if (appPtr != 0L) {
+            val ok = nativeStartMotion(appPtr, group, index)
+            Log.d(TAG, "startMotion $group[$index] -> $ok")
+        }
     }
 
     fun onTap(x: Float, y: Float) {
@@ -56,7 +88,7 @@ class Live2DRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
-    fun onPause() { paused = true }
+    fun onPause()  { paused = true }
     fun onResume() { paused = false }
 
     fun release() {
