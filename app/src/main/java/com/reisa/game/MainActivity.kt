@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.animation.AnimationUtils
+import android.view.animation.Animation
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -81,7 +82,8 @@ class MainActivity : AppCompatActivity() {
                         "02_yumao" -> 2
                         "03_weiba" -> 2
                         "04_tian"  -> 4
-                        "05_sz"    -> 2
+                        "05_sz"    -> 4
+                        "06_zdb"   -> 5
                         else       -> 1
                     }
                     binding.live2dView.playMotion(zone.motionGroup, (0 until varCount).random())
@@ -181,7 +183,7 @@ class MainActivity : AppCompatActivity() {
                 val motions  = GameState.actionMotions.getOrElse(index) { listOf("idle") }
                 val varCount = when (action.group) {
                     "01_shou" -> 4; "02_yumao" -> 2; "03_weiba" -> 2
-                    "04_tian" -> 4; "05_sz"    -> 2; else       -> 1
+                    "04_tian" -> 4; "05_sz"    -> 4; "06_zdb"   -> 5; else -> 1
                 }
                 binding.live2dView.playMotion(action.group, (0 until varCount).random())
 
@@ -212,20 +214,34 @@ class MainActivity : AppCompatActivity() {
 
     // ── Right buttons ─────────────────────────────────────────────────────────
     private fun setupRightButtons() {
-        setAssetIcon(binding.btnChat,  "btn_chat")
-        setAssetIcon(binding.btnSock,  "btn_sock")
-        setAssetIcon(binding.btnAuto,  "btn_auto")
-        setAssetIcon(binding.btnEye,   "btn_eye")
-        setAssetIcon(binding.btnReset, "btn_reset")
+        setAssetIcon(binding.btnChat,        "btn_chat")
+        setAssetIcon(binding.btnSock,        "btn_sock")
+        setAssetIcon(binding.btnBlindfold,   "btn_blindfold")
+        setAssetIcon(binding.btnMouse,       "btn_mouse")
+        setAssetIcon(binding.btnVibrate,     "btn_vibrate")
+        setAssetIcon(binding.btnAuto,        "btn_auto")
+        setAssetIcon(binding.btnEye,         "btn_eye")
+        setAssetIcon(binding.btnReset,       "btn_reset")
+        setAssetIcon(binding.btnAchievement, "btn_achievement")
 
-        binding.lblChatState.typeface = titleFont
-        binding.lblSockState.typeface = titleFont
-        binding.lblAutoState.typeface = titleFont
+        binding.lblChatState.typeface     = titleFont
+        binding.lblSockState.typeface     = titleFont
+        binding.lblAutoState.typeface     = titleFont
+        binding.lblBlindfoldState.typeface = titleFont
+        binding.lblMouseState.typeface    = titleFont
 
         // Initial labels
-        updateToggleLabel(binding.lblChatState, GameState.chatVisible)
-        updateToggleLabel(binding.lblSockState, GameState.sockOn)
-        updateToggleLabel(binding.lblAutoState, GameState.autoMode)
+        updateToggleLabel(binding.lblChatState,     GameState.chatVisible)
+        updateToggleLabel(binding.lblSockState,     GameState.sockOn)
+        updateToggleLabel(binding.lblBlindfoldState, GameState.blindfoldOn)
+        updateToggleLabel(binding.lblMouseState,    GameState.mouseOn)
+        updateToggleLabel(binding.lblAutoState,     GameState.autoMode)
+
+        // Achievement popup
+        binding.btnAchievement.setOnClickListener {
+            SoundManager.playSe(SoundManager.SE_POPUP)
+            AchievementDialog(this, titleFont).show()
+        }
 
         // Chat toggle — show/hide chat bubble
         binding.btnChat.setOnClickListener {
@@ -237,6 +253,32 @@ class MainActivity : AppCompatActivity() {
         binding.btnSock.setOnClickListener {
             SoundManager.playSe(SoundManager.SE_DONG)
             updateToggleLabel(binding.lblSockState, GameState.toggleSock())
+        }
+
+        // Blindfold toggle — changes eye state
+        binding.btnBlindfold.setOnClickListener {
+            SoundManager.playSe(SoundManager.SE_DONG)
+            val on = GameState.toggleBlindfold()
+            updateToggleLabel(binding.lblBlindfoldState, on)
+            // Play blindfold-on motion when toggled on
+            if (on) binding.live2dView.playMotion("idle", 0)
+        }
+
+        // Mouse toggle — bite/restrain mode
+        binding.btnMouse.setOnClickListener {
+            SoundManager.playSe(SoundManager.SE_DONG)
+            val on = GameState.toggleMouse()
+            updateToggleLabel(binding.lblMouseState, on)
+        }
+
+        // Vibrate — instant SE + motion
+        binding.btnVibrate.setOnClickListener {
+            SoundManager.playSe(SoundManager.SE_VIBRATE)
+            SoundManager.playVoice(GameState.sockOn)
+            binding.live2dView.playMotion("05_sz", (0 until 4).random())
+            if (GameState.chatVisible) showChat(listOf("やっ…♡", "そこ…だめ♡", "ふるえる…♡").random())
+            val newAch = GameState.addLove(3)
+            handler.post { updateLoveUI(); showAchievements(newAch) }
         }
 
         // Auto mode
@@ -276,7 +318,7 @@ class MainActivity : AppCompatActivity() {
                 val g = groups[idx % groups.size]
                 val varCount = when(g) {
                     "01_shou" -> 4; "02_yumao" -> 2; "03_weiba" -> 2
-                    "04_tian" -> 4; "05_sz"    -> 2; else       -> 1
+                    "04_tian" -> 4; "05_sz"    -> 4; "06_zdb"   -> 5; else -> 1
                 }
                 binding.live2dView.playMotion(g, (0 until varCount).random())
                 SoundManager.playVoice(GameState.sockOn)
@@ -295,11 +337,25 @@ class MainActivity : AppCompatActivity() {
 
     // ── Chat bubble ───────────────────────────────────────────────────────────
     private fun showChat(text: String) {
-        binding.tvChat.text  = text
-        binding.tvChat.visibility = View.VISIBLE
+        val chatView = binding.tvChat
         handler.removeCallbacksAndMessages("chat")
+
+        chatView.text = text
+        if (chatView.visibility != View.VISIBLE) {
+            chatView.visibility = View.VISIBLE
+            chatView.startAnimation(AnimationUtils.loadAnimation(this, R.anim.fade_in))
+        }
+
         handler.postDelayed({
-            binding.tvChat.visibility = View.GONE
+            val fadeOut = AnimationUtils.loadAnimation(this, R.anim.fade_out)
+            fadeOut.setAnimationListener(object : Animation.AnimationListener {
+                override fun onAnimationStart(a: Animation) {}
+                override fun onAnimationRepeat(a: Animation) {}
+                override fun onAnimationEnd(a: Animation) {
+                    chatView.visibility = View.GONE
+                }
+            })
+            chatView.startAnimation(fadeOut)
         }, 3_000L)
     }
 

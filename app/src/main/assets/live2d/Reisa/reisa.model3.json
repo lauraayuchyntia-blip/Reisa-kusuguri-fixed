@@ -1,58 +1,145 @@
 {
-    "Version": 3,
-    "FileReferences": {
-        "Moc": "reisa.moc3",
-        "Textures": [
-            "textures/texture_00.png",
-            "textures/texture_01.png",
-            "textures/texture_02.png",
-            "textures/texture_03.png",
-            "textures/texture_04.png",
-            "textures/texture_05.png",
-            "textures/texture_06.png",
-            "textures/texture_07.png"
-        ],
-        "DisplayInfo": "reisa.cdi3.json",
-        "Motions": {
-            "idle": [{"File": "dh/00_daiji.motion3.json"}],
-            "01_shou": [
-                {"File": "dh/01_shou_a1.motion3.json"},
-                {"File": "dh/01_shou_a2.motion3.json"},
-                {"File": "dh/01_shou_a3.motion3.json"},
-                {"File": "dh/01_shou_a4.motion3.json"}
-            ],
-            "02_yumao": [
-                {"File": "dh/02_yumao_a1.motion3.json"},
-                {"File": "dh/02_yumao_a2.motion3.json"}
-            ],
-            "03_weiba": [
-                {"File": "dh/03_weiba_a1.motion3.json"},
-                {"File": "dh/03_weiba_a2.motion3.json"}
-            ],
-            "04_tian": [
-                {"File": "dh/04_tian_a1.motion3.json"},
-                {"File": "dh/04_tian_a2.motion3.json"},
-                {"File": "dh/04_tian_a3.motion3.json"},
-                {"File": "dh/04_tian_a4.motion3.json"}
-            ],
-            "05_sz": [
-                {"File": "dh/05_sz_a1.motion3.json"},
-                {"File": "dh/05_sz_a2.motion3.json"},
-                {"File": "dh/05_sz_a3.motion3.json"},
-                {"File": "dh/05_sz_a4.motion3.json"}
-            ],
-            "06_zdb": [
-                {"File": "dh/06_zdb_a1.motion3.json"},
-                {"File": "dh/06_zdb_a2.motion3.json"},
-                {"File": "dh/06_zdb_a3.motion3.json"},
-                {"File": "dh/06_zdb_a4.motion3.json"},
-                {"File": "dh/06_zdb_a5.motion3.json"}
-            ]
-        }
-    },
-    "Groups": [
-        {"Target": "Parameter", "Name": "LipSync", "Ids": []},
-        {"Target": "Parameter", "Name": "EyeBlink", "Ids": []}
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "reisa.moc3",
+    "Textures": [
+      "textures/texture_00.png",
+      "textures/texture_01.png",
+      "textures/texture_02.png",
+      "textures/texture_03.png",
+      "textures/texture_04.png",
+      "textures/texture_05.png",
+      "textures/texture_06.png",
+      "textures/texture_07.png"
     ],
-    "HitAreas": []
+    "DisplayInfo": "reisa.cdi3.json",
+    "Motions": {
+      "idle": [
+        {
+          "File": "dh/00_daiji.motion3.json"
+        }
+      ],
+      "01_shou": [
+        {
+          "File": "dh/01_shou_a1.motion3.json"
+        },
+        {
+          "File": "dh/01_shou_a2.motion3.json"
+        },
+        {
+          "File": "dh/01_shou_a3.motion3.json"
+        },
+        {
+          "File": "dh/01_shou_a4.motion3.json"
+        },
+        {
+          "File": "dh/01_shou_auto.motion3.json"
+        }
+      ],
+      "02_yumao": [
+        {
+          "File": "dh/02_yumao_a1.motion3.json"
+        },
+        {
+          "File": "dh/02_yumao_a2.motion3.json"
+        },
+        {
+          "File": "dh/02_yumao_auto.motion3.json"
+        }
+      ],
+      "03_weiba": [
+        {
+          "File": "dh/03_weiba_a1.motion3.json"
+        },
+        {
+          "File": "dh/03_weiba_a2.motion3.json"
+        },
+        {
+          "File": "dh/03_weiba_a1 auto.motion3.json"
+        },
+        {
+          "File": "dh/03_weiba_a2_auto.motion3.json"
+        }
+      ],
+      "04_tian": [
+        {
+          "File": "dh/04_tian_a1.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a2.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a3.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a4.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a1_auto.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a2_auto.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a3_auto.motion3.json"
+        },
+        {
+          "File": "dh/04_tian_a4_auto.motion3.json"
+        }
+      ],
+      "05_sz": [
+        {
+          "File": "dh/05_sz_a1.motion3.json"
+        },
+        {
+          "File": "dh/05_sz_a2.motion3.json"
+        },
+        {
+          "File": "dh/05_sz_a3.motion3.json"
+        },
+        {
+          "File": "dh/05_sz_a4.motion3.json"
+        },
+        {
+          "File": "dh/05_sz_auto.motion3.json"
+        }
+      ],
+      "06_zdb": [
+        {
+          "File": "dh/06_zdb_a1.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_a2.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_a3.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_a4.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_a5.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_auto.motion3.json"
+        },
+        {
+          "File": "dh/06_zdb_a5_auto.motion3.json"
+        }
+      ]
+    }
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": []
+    },
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": []
+    }
+  ],
+  "HitAreas": []
 }

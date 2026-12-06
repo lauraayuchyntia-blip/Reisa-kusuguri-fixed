@@ -15,6 +15,8 @@ object GameState {
     var lovePoints:  Int     = 0
         private set
     var sockOn:      Boolean = true   // sock mode (口缚 = bound voice/state)
+    var blindfoldOn: Boolean = false  // blindfold mode
+    var mouseOn:     Boolean = false  // mouse/bite mode
     var chatVisible: Boolean = true
     var autoMode:    Boolean = false
     var achievements: MutableSet<Int> = mutableSetOf()
@@ -61,6 +63,8 @@ object GameState {
         prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         lovePoints   = prefs!!.getInt("love", 0)
         sockOn       = prefs!!.getBoolean("sock", true)
+        blindfoldOn  = prefs!!.getBoolean("blindfold", false)
+        mouseOn      = prefs!!.getBoolean("mouse", false)
         chatVisible  = prefs!!.getBoolean("chat", true)
         autoMode     = prefs!!.getBoolean("auto", false)
         val achSet   = prefs!!.getStringSet("achievements", emptySet()) ?: emptySet()
@@ -71,6 +75,8 @@ object GameState {
         prefs?.edit()
             ?.putInt("love", lovePoints)
             ?.putBoolean("sock", sockOn)
+            ?.putBoolean("blindfold", blindfoldOn)
+            ?.putBoolean("mouse", mouseOn)
             ?.putBoolean("chat", chatVisible)
             ?.putBoolean("auto", autoMode)
             ?.putStringSet("achievements", achievements.map { it.toString() }.toSet())
@@ -92,6 +98,14 @@ object GameState {
 
     fun toggleSock(): Boolean {
         sockOn = !sockOn; save(); return sockOn
+    }
+
+    fun toggleBlindfold(): Boolean {
+        blindfoldOn = !blindfoldOn; save(); return blindfoldOn
+    }
+
+    fun toggleMouse(): Boolean {
+        mouseOn = !mouseOn; save(); return mouseOn
     }
 
     fun toggleChat(): Boolean {
