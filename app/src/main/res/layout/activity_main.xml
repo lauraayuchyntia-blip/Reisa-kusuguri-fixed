@@ -147,6 +147,13 @@
         android:orientation="vertical"
         android:padding="4dp"/>
 
+    <!-- Debug hit zone overlay (GONE in production) -->
+    <com.reisa.game.HitZoneOverlay
+        android:id="@+id/hit_zone_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"/>
+
     <!-- Chat bubble (shown when GameState.chatVisible) -->
     <TextView
         android:id="@+id/tv_chat"

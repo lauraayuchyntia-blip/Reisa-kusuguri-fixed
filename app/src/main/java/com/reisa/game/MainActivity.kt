@@ -66,13 +66,46 @@ class MainActivity : AppCompatActivity() {
         setupRightButtons()
         updateLoveUI()
 
-        // Tap on Live2D → love + voice
-        binding.live2dView.onTap = { _, _ ->
-            val newAch = GameState.addLove(2)
-            SoundManager.playVoice(GameState.sockOn)
-            handler.post {
-                updateLoveUI()
-                showAchievements(newAch)
+        // Tap on Live2D → hit zone detection → motion + SE + voice + chat + love
+        binding.live2dView.onTap = { x, y ->
+            val viewW = binding.live2dView.width.toFloat()
+            val viewH = binding.live2dView.height.toFloat()
+            if (viewW > 0 && viewH > 0) {
+                val nx = x / viewW
+                val ny = y / viewH
+                val zone = HitZones.detect(nx, ny)
+                if (zone != null) {
+                    // Specific zone tapped — play zone motion
+                    val varCount = when (zone.motionGroup) {
+                        "01_shou"  -> 4
+                        "02_yumao" -> 2
+                        "03_weiba" -> 2
+                        "04_tian"  -> 4
+                        "05_sz"    -> 2
+                        else       -> 1
+                    }
+                    binding.live2dView.playMotion(zone.motionGroup, (0 until varCount).random())
+                    SoundManager.playSe(zone.seKey)
+                    SoundManager.playVoice(GameState.sockOn)
+                    if (GameState.chatVisible) showChat(zone.chatLines.random())
+                    val newAch = GameState.addLove(zone.loveGain)
+                    handler.post {
+                        updateLoveUI()
+                        showAchievements(newAch)
+                    }
+                } else {
+                    // Generic tap on body center → idle react + voice
+                    binding.live2dView.playMotion("idle", 0)
+                    SoundManager.playVoice(GameState.sockOn)
+                    if (GameState.chatVisible) showChat(
+                        listOf("むふふ…♡", "えへへ♡", "もっとしてほしい…", "きもちぃ…").random()
+                    )
+                    val newAch = GameState.addLove(2)
+                    handler.post {
+                        updateLoveUI()
+                        showAchievements(newAch)
+                    }
+                }
             }
         }
 
@@ -221,10 +254,15 @@ class MainActivity : AppCompatActivity() {
                 else View.VISIBLE
         }
 
-        // Reset — back to idle motion
+        // Reset — back to idle motion (long press = toggle debug hit zones)
         binding.btnReset.setOnClickListener {
             SoundManager.playSe(SoundManager.SE_DONG)
             binding.live2dView.playMotion("idle", 0)
+        }
+        binding.btnReset.setOnLongClickListener {
+            val overlay = binding.hitZoneOverlay
+            overlay.visibility = if (overlay.visibility == View.GONE) View.VISIBLE else View.GONE
+            true
         }
     }
 
