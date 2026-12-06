@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="56dp"
-    android:layout_height="56dp"
-    android:layout_marginBottom="4dp">
+    android:layout_width="60dp"
+    android:layout_height="60dp"
+    android:layout_marginBottom="6dp">
 
-    <ImageButton
-        android:id="@+id/action_btn"
+    <!-- Circle background -->
+    <ImageView
+        android:id="@+id/action_icon"
         android:layout_width="52dp"
         android:layout_height="52dp"
         android:layout_gravity="center"
-        android:src="@drawable/ic_action_placeholder"
         android:background="@drawable/btn_circle_bg"
         android:scaleType="centerInside"
         android:padding="6dp"
@@ -30,7 +30,6 @@
         android:layout_width="16dp"
         android:layout_height="16dp"
         android:layout_gravity="top|end"
-        android:src="@drawable/ic_lock"
         android:contentDescription="locked"
         android:visibility="gone" />
 

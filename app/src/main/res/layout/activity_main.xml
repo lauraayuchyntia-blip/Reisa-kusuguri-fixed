@@ -10,62 +10,109 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Right buttons: screenshot, eye toggle, chat, sock, auto -->
+    <!-- Right buttons: reset, eye, chat, sock, auto -->
     <LinearLayout
         android:id="@+id/right_buttons"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end|top"
-        android:layout_marginTop="120dp"
+        android:layout_marginTop="80dp"
         android:orientation="vertical"
-        android:padding="4dp"
-        android:background="#44000000">
+        android:padding="4dp">
 
-        <ImageButton android:id="@+id/btn_screenshot"
-            android:layout_width="48dp" android:layout_height="48dp"
-            android:src="@drawable/ic_screenshot" android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="screenshot"/>
+        <ImageView
+            android:id="@+id/btn_reset"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginBottom="4dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="reset"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless"/>
 
-        <ImageButton android:id="@+id/btn_eye"
-            android:layout_width="48dp" android:layout_height="48dp"
-            android:src="@drawable/ic_eye" android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="eye toggle"/>
+        <ImageView
+            android:id="@+id/btn_eye"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginBottom="4dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="eye toggle"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless"/>
 
-        <FrameLayout android:layout_width="48dp" android:layout_height="wrap_content">
-            <ImageButton android:id="@+id/btn_chat"
-                android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_chat" android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="chat"/>
-            <TextView android:id="@+id/lbl_chat_state"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="52dp"
+            android:layout_marginBottom="4dp">
+            <ImageView
+                android:id="@+id/btn_chat"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="chat"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackgroundBorderless"/>
+            <TextView
+                android:id="@+id/lbl_chat_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal"
-                android:text="ON" android:textSize="8sp" android:textColor="#FFFFFF"/>
+                android:text="ON"
+                android:textSize="8sp"
+                android:textColor="#FFFFFF"/>
         </FrameLayout>
 
-        <FrameLayout android:layout_width="48dp" android:layout_height="wrap_content">
-            <ImageButton android:id="@+id/btn_sock"
-                android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_sock" android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="sock"/>
-            <TextView android:id="@+id/lbl_sock_state"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="52dp"
+            android:layout_marginBottom="4dp">
+            <ImageView
+                android:id="@+id/btn_sock"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="sock"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackgroundBorderless"/>
+            <TextView
+                android:id="@+id/lbl_sock_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal"
-                android:text="ON" android:textSize="8sp" android:textColor="#FFFFFF"/>
+                android:text="ON"
+                android:textSize="8sp"
+                android:textColor="#FFFFFF"/>
         </FrameLayout>
 
-        <FrameLayout android:layout_width="48dp" android:layout_height="wrap_content">
-            <ImageButton android:id="@+id/btn_auto"
-                android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_auto" android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="auto"/>
-            <TextView android:id="@+id/lbl_auto_state"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="52dp">
+            <ImageView
+                android:id="@+id/btn_auto"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="auto"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?attr/selectableItemBackgroundBorderless"/>
+            <TextView
+                android:id="@+id/lbl_auto_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal"
-                android:text="OFF" android:textSize="8sp" android:textColor="#888888"/>
+                android:text="OFF"
+                android:textSize="8sp"
+                android:textColor="#666666"/>
         </FrameLayout>
+
     </LinearLayout>
 
-    <!-- Love/HP top right -->
+    <!-- Love counter top right -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -75,50 +122,39 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <ImageView android:layout_width="24dp" android:layout_height="24dp"
-            android:src="@drawable/ic_heart" android:contentDescription="love"/>
-        <TextView android:id="@+id/tv_love"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="0" android:textColor="#E05555" android:textSize="18sp"
+        <ImageView
+            android:id="@+id/iv_heart"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:src="@drawable/ic_heart"
+            android:contentDescription="love"/>
+        <TextView
+            android:id="@+id/tv_love"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0"
+            android:textColor="#E05555"
+            android:textSize="18sp"
             android:textStyle="bold"/>
     </LinearLayout>
 
-    <!-- Chat bubble -->
-    <TextView
-        android:id="@+id/tv_chat"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_marginTop="80dp"
-        android:layout_marginStart="12dp"
-        android:text=""
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:visibility="gone"/>
-
-    <!-- Action buttons left side -->
+    <!-- Action buttons left side (populated programmatically) -->
     <LinearLayout
         android:id="@+id/action_buttons"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
         android:orientation="vertical"
-        android:padding="4dp">
-
-        <!-- 6 action buttons with lock/heart cost - will be added programmatically -->
-    </LinearLayout>
+        android:padding="4dp"/>
 
     <!-- Bottom character face/icon -->
-    <FrameLayout
-        android:layout_width="80dp"
-        android:layout_height="80dp"
+    <ImageView
+        android:id="@+id/iv_character_icon"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
         android:layout_gravity="bottom|start"
-        android:layout_margin="8dp">
-        <ImageView android:id="@+id/iv_character_icon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:src="@drawable/ic_char_icon"
-            android:contentDescription="character"/>
-    </FrameLayout>
+        android:layout_margin="8dp"
+        android:src="@drawable/ic_char_icon"
+        android:contentDescription="character"/>
 
 </FrameLayout>
