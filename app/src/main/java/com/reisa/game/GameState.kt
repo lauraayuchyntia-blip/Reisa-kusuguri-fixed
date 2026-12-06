@@ -1,40 +1,124 @@
 package com.reisa.game
 
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * GameState — persistent game data via SharedPreferences
+ * Load with GameState.load(ctx) in onCreate, save automatically on mutations.
+ */
 object GameState {
-    // Love points (hearts)
-    var lovePoints: Int = 0
 
-    // Toggle states
+    private const val PREFS = "reisa_save"
+
+    // ── Persistent fields ─────────────────────────────────────────────────────
+    var lovePoints:  Int     = 0
+        private set
+    var sockOn:      Boolean = true   // sock mode (口缚 = bound voice/state)
     var chatVisible: Boolean = true
-    var sockVisible: Boolean = true
-    var autoMode: Boolean = false
+    var autoMode:    Boolean = false
+    var achievements: MutableSet<Int> = mutableSetOf()
 
-    // Action unlock thresholds (love points needed)
-    val actionCosts = mapOf(
-        0 to 0,    // action 1: free (wave/idle)
-        1 to 100,  // action 2: 100 love
-        2 to 200,
-        3 to 300,
-        4 to 400,
-        5 to 500
-    )
+    private var prefs: SharedPreferences? = null
 
-    // Motion groups mapped to action buttons
+    // ── Action config ─────────────────────────────────────────────────────────
+    /** Cost in love points to unlock each action button (index 0..5) */
+    val actionCosts = listOf(0, 100, 200, 300, 400, 500)
+
+    /** Motion groups per action button — multiple = random pick */
     val actionMotions = listOf(
-        listOf("idle"),                // button 0 - idle wave
-        listOf("01_shou"),            // button 1 - 手 (hand)
-        listOf("02_yumao"),           // button 2 - 羽毛 (feather)
-        listOf("03_weiba"),           // button 3 - 尾巴 (tail)
-        listOf("04_tian"),            // button 4 - 舔 (lick)
-        listOf("05_sz", "06_zdb")     // button 5 - special
+        listOf("idle"),
+        listOf("01_shou"),
+        listOf("02_yumao"),
+        listOf("03_weiba"),
+        listOf("04_tian"),
+        listOf("05_sz", "06_zdb")
     )
 
-    fun isActionUnlocked(actionIndex: Int): Boolean {
-        val cost = actionCosts[actionIndex] ?: return false
-        return lovePoints >= cost
+    // ── Chat lines per action index ───────────────────────────────────────────
+    val chatLines = mapOf(
+        0 to listOf("むふふ…♡", "えへへ♡", "もっとしてほしい…", "きもちぃ…"),
+        1 to listOf("やめて…♡", "そこは…だめ♡", "あんっ…♡"),
+        2 to listOf("くすぐったい！", "ふわふわする…♡", "もっと…"),
+        3 to listOf("しっぽ触らないで！", "んっ…♡", "敏感なの…"),
+        4 to listOf("ぺろぺろしてる…♡", "あまい…", "んんっ…♡"),
+        5 to listOf("…♡", "うふふ♡", "どこ触るの？")
+    )
+
+    // ── Achievement definitions ───────────────────────────────────────────────
+    data class Achievement(val id: Int, val name: String, val desc: String, val threshold: Int)
+
+    val allAchievements = listOf(
+        Achievement(0, "はじめまして", "初めてタップ", 1),
+        Achievement(1, "なかよし",    "愛情100達成",   100),
+        Achievement(2, "だいすき",    "愛情300達成",   300),
+        Achievement(3, "あいしてる",  "愛情500達成",   500),
+        Achievement(4, "もっとして",  "愛情1000達成",  1000)
+    )
+
+    // ── Load / Save ───────────────────────────────────────────────────────────
+    fun load(ctx: Context) {
+        prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        lovePoints   = prefs!!.getInt("love", 0)
+        sockOn       = prefs!!.getBoolean("sock", true)
+        chatVisible  = prefs!!.getBoolean("chat", true)
+        autoMode     = prefs!!.getBoolean("auto", false)
+        val achSet   = prefs!!.getStringSet("achievements", emptySet()) ?: emptySet()
+        achievements = achSet.mapNotNull { it.toIntOrNull() }.toMutableSet()
     }
 
-    fun addLove(amount: Int) {
-        lovePoints += amount
+    private fun save() {
+        prefs?.edit()
+            ?.putInt("love", lovePoints)
+            ?.putBoolean("sock", sockOn)
+            ?.putBoolean("chat", chatVisible)
+            ?.putBoolean("auto", autoMode)
+            ?.putStringSet("achievements", achievements.map { it.toString() }.toSet())
+            ?.apply()
     }
+
+    // ── Mutations (auto-save) ─────────────────────────────────────────────────
+    fun addLove(amount: Int): List<Achievement> {
+        lovePoints += amount
+        val newAch = checkAchievements()
+        save()
+        return newAch
+    }
+
+    fun setLove(amount: Int) {
+        lovePoints = amount
+        save()
+    }
+
+    fun toggleSock(): Boolean {
+        sockOn = !sockOn; save(); return sockOn
+    }
+
+    fun toggleChat(): Boolean {
+        chatVisible = !chatVisible; save(); return chatVisible
+    }
+
+    fun toggleAuto(): Boolean {
+        autoMode = !autoMode; save(); return autoMode
+    }
+
+    fun isActionUnlocked(index: Int): Boolean {
+        return lovePoints >= (actionCosts.getOrElse(index) { Int.MAX_VALUE })
+    }
+
+    fun getChatLine(actionIndex: Int): String {
+        val lines = chatLines[actionIndex] ?: return "♡"
+        return lines.random()
+    }
+
+    // Returns newly unlocked achievements
+    private fun checkAchievements(): List<Achievement> {
+        val newlyUnlocked = allAchievements.filter { ach ->
+            ach.id !in achievements && lovePoints >= ach.threshold
+        }
+        newlyUnlocked.forEach { achievements.add(it.id) }
+        return newlyUnlocked
+    }
+
+    fun isAchievementUnlocked(id: Int) = id in achievements
 }

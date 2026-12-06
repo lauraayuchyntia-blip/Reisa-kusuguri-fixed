@@ -190,10 +190,13 @@ public:
             static_cast<Csm::csmSizeInt>(mocBuf.size()),
             false /* checkConsistency */);
 
-        if (!mModel->IsInitialized()) {
-            LOGE("Init FAIL: CubismUserModel::IsInitialized() == false");
+        // SDK5: LoadModel does NOT set _initialized — check GetModel() instead
+        if (!mModel->GetModel()) {
+            LOGE("Init FAIL: LoadModel failed — moc3 may be corrupt or wrong version");
             return false;
         }
+        // Mark as initialized so SDK update pipeline works
+        mModel->IsInitialized(true);
         LOGI("Step3 OK: model loaded & initialized");
 
         // 4. Create OpenGL ES2 renderer

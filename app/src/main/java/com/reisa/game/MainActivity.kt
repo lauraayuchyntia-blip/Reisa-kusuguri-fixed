@@ -6,41 +6,48 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.ImageButton
+import android.view.animation.AnimationUtils
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.reisa.game.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler  = Handler(Looper.getMainLooper())
     private var autoRunnable: Runnable? = null
     private lateinit var titleFont: Typeface
 
-    // Action button configs: (motionGroup, loveRequired, uiAssetName)
-    // uiAssetName = filename in assets/ui/ folder (without .png)
+    // Action button configs: (motionGroup, uiAssetName, loveAdd per click)
+    private data class ActionDef(val group: String, val icon: String, val loveGain: Int = 5)
+
     private val actions = listOf(
-        Triple("idle",     0,   "ic_triangle"),      // Daiji - idle/gentle
-        Triple("01_shou",  100, "btn_shou"),          // Shou - hand
-        Triple("02_yumao", 200, "btn_yumao_weiba"),   // Yumao - feather
-        Triple("03_weiba", 300, "btn_yumao_weiba"),   // Weiba - tail (same icon, shared)
-        Triple("04_tian",  400, "btn_tian"),          // Tian - tongue
-        Triple("05_sz",    500, "btn_sz")             // Sz - brush
+        ActionDef("idle",     "ic_triangle",    2),
+        ActionDef("01_shou", "btn_shou",        5),
+        ActionDef("02_yumao","btn_yumao_weiba", 5),
+        ActionDef("03_weiba","btn_yumao_weiba", 5),
+        ActionDef("04_tian", "btn_tian",        8),
+        ActionDef("05_sz",   "btn_sz",         10)
     )
 
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Load save data
+        GameState.load(this)
+
+        // Init sound
+        SoundManager.init(this)
+
         // Load custom font
         titleFont = try {
             Typeface.createFromAsset(assets, "title.ttf")
-        } catch (e: Exception) {
-            Typeface.DEFAULT
-        }
+        } catch (e: Exception) { Typeface.DEFAULT }
 
         // Fullscreen immersive
         @Suppress("DEPRECATION")
@@ -50,163 +57,197 @@ class MainActivity : AppCompatActivity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         )
 
-        // Apply font to love counter
         binding.tvLove.typeface = titleFont
 
-        // Set heart icon from real game asset
-        try {
-            val heartBmp = assets.open("ui/ic_heart.png").use { BitmapFactory.decodeStream(it) }
-            binding.ivHeart.setImageBitmap(heartBmp)
-        } catch (e: Exception) { /* fallback to vector drawable */ }
+        // Heart icon from asset
+        setAssetIcon(binding.ivHeart, "ic_heart")
 
         setupActionButtons()
         setupRightButtons()
         updateLoveUI()
 
-        // Tap on Live2D = add love
+        // Tap on Live2D → love + voice
         binding.live2dView.onTap = { _, _ ->
-            GameState.addLove(10)
-            handler.post { updateLoveUI() }
-        }
-    }
-
-    /** Load a PNG from assets/ui/ as a Bitmap and set it on an ImageView */
-    private fun setAssetIcon(view: ImageView, assetName: String) {
-        try {
-            val bmp = assets.open("ui/$assetName.png").use {
-                BitmapFactory.decodeStream(it)
+            val newAch = GameState.addLove(2)
+            SoundManager.playVoice(GameState.sockOn)
+            handler.post {
+                updateLoveUI()
+                showAchievements(newAch)
             }
-            view.setImageBitmap(bmp)
-        } catch (e: Exception) {
-            // fallback: leave as-is
         }
+
+        // Start BGM
+        SoundManager.playBgm(this, "bgm_loop1.ogg")
+
+        // If auto was saved on, resume it
+        if (GameState.autoMode) startAutoMode()
     }
 
+    override fun onResume() {
+        super.onResume()
+        binding.live2dView.onResume()
+        SoundManager.resumeBgm()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        binding.live2dView.onPause()
+        SoundManager.pauseBgm()
+        stopAutoMode()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        SoundManager.release()
+    }
+
+    // ── Action buttons (left panel) ───────────────────────────────────────────
     private fun setupActionButtons() {
         val container = binding.actionButtons
         container.removeAllViews()
 
         for ((index, action) in actions.withIndex()) {
-            val (group, cost, iconName) = action
             val unlocked = GameState.isActionUnlocked(index)
+            val cost     = GameState.actionCosts.getOrElse(index) { 0 }
 
-            val btn = layoutInflater.inflate(R.layout.action_button_item, container, false)
+            val btn      = layoutInflater.inflate(R.layout.action_button_item, container, false)
             val iconView = btn.findViewById<ImageView>(R.id.action_icon)
-            val costLabel = btn.findViewById<TextView>(R.id.cost_label)
-            val lockIcon = btn.findViewById<ImageView>(R.id.lock_icon)
+            val costLbl  = btn.findViewById<TextView>(R.id.cost_label)
+            val lockIco  = btn.findViewById<ImageView>(R.id.lock_icon)
 
-            // Set real icon from assets
-            setAssetIcon(iconView, iconName)
+            setAssetIcon(iconView, action.icon)
 
             // Cost label
-            if (cost > 0) {
-                costLabel.text = "♥$cost"
-                costLabel.typeface = titleFont
-                costLabel.visibility = View.VISIBLE
+            if (cost > 0 && !unlocked) {
+                costLbl.text = "♥$cost"
+                costLbl.typeface = titleFont
+                costLbl.visibility = View.VISIBLE
             } else {
-                costLabel.visibility = View.GONE
+                costLbl.visibility = View.GONE
             }
 
-            // Lock icon from assets
+            // Lock state
             if (unlocked) {
-                lockIcon.visibility = View.GONE
+                lockIco.visibility = View.GONE
                 iconView.alpha = 1f
             } else {
-                setAssetIcon(lockIcon, "ic_lock_small")
-                lockIcon.visibility = View.VISIBLE
-                iconView.alpha = 0.45f
+                setAssetIcon(lockIco, "ic_lock_small")
+                lockIco.visibility = View.VISIBLE
+                iconView.alpha = 0.4f
             }
 
             btn.setOnClickListener {
-                if (GameState.isActionUnlocked(index)) {
-                    // Pick random variation for the group
-                    val varCount = GameState.actionMotions[index].size
-                    val varIdx = if (varCount > 1) (0 until varCount).random() else 0
-                    binding.live2dView.playMotion(group, varIdx)
-                    // Add love on action
-                    GameState.addLove(5)
-                    handler.post { updateLoveUI() }
+                if (!GameState.isActionUnlocked(index)) {
+                    // Show cost hint
+                    SoundManager.playSe(SoundManager.SE_DONG)
+                    Toast.makeText(this, "♥${cost}必要", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+
+                // Play motion with random variation
+                val motions  = GameState.actionMotions.getOrElse(index) { listOf("idle") }
+                val varCount = when (action.group) {
+                    "01_shou" -> 4; "02_yumao" -> 2; "03_weiba" -> 2
+                    "04_tian" -> 4; "05_sz"    -> 2; else       -> 1
+                }
+                binding.live2dView.playMotion(action.group, (0 until varCount).random())
+
+                // SE
+                when (action.group) {
+                    "04_tian" -> SoundManager.playSe(SoundManager.SE_LICK)
+                    "05_sz"   -> SoundManager.playSe(SoundManager.SE_VIBRATE)
+                    else      -> SoundManager.playSe(SoundManager.SE_DONG)
+                }
+
+                // Voice
+                SoundManager.playVoice(GameState.sockOn)
+
+                // Chat bubble
+                if (GameState.chatVisible) showChat(GameState.getChatLine(index))
+
+                // Love + achievements
+                val newAch = GameState.addLove(action.loveGain)
+                handler.post {
+                    updateLoveUI()
+                    showAchievements(newAch)
                 }
             }
+
             container.addView(btn)
         }
     }
 
+    // ── Right buttons ─────────────────────────────────────────────────────────
     private fun setupRightButtons() {
-        // Load icons from assets for right buttons
-        binding.btnChat.let { setAssetIcon(it, "btn_chat") }
-        binding.btnSock.let { setAssetIcon(it, "btn_sock") }
-        binding.btnAuto.let { setAssetIcon(it, "btn_auto") }
-        binding.btnEye.let  { setAssetIcon(it, "btn_eye") }
-        binding.btnReset.let { setAssetIcon(it, "btn_reset") }
+        setAssetIcon(binding.btnChat,  "btn_chat")
+        setAssetIcon(binding.btnSock,  "btn_sock")
+        setAssetIcon(binding.btnAuto,  "btn_auto")
+        setAssetIcon(binding.btnEye,   "btn_eye")
+        setAssetIcon(binding.btnReset, "btn_reset")
 
-        // Apply font to state labels
         binding.lblChatState.typeface = titleFont
         binding.lblSockState.typeface = titleFont
         binding.lblAutoState.typeface = titleFont
 
-        // Chat toggle
+        // Initial labels
+        updateToggleLabel(binding.lblChatState, GameState.chatVisible)
+        updateToggleLabel(binding.lblSockState, GameState.sockOn)
+        updateToggleLabel(binding.lblAutoState, GameState.autoMode)
+
+        // Chat toggle — show/hide chat bubble
         binding.btnChat.setOnClickListener {
-            GameState.chatVisible = !GameState.chatVisible
-            updateToggleLabel(binding.lblChatState, GameState.chatVisible)
+            SoundManager.playSe(SoundManager.SE_DONG)
+            updateToggleLabel(binding.lblChatState, GameState.toggleChat())
         }
 
-        // Sock toggle
+        // Sock toggle — normal ↔ 口缚 (gag / bound) voice mode
         binding.btnSock.setOnClickListener {
-            GameState.sockVisible = !GameState.sockVisible
-            updateToggleLabel(binding.lblSockState, GameState.sockVisible)
+            SoundManager.playSe(SoundManager.SE_DONG)
+            updateToggleLabel(binding.lblSockState, GameState.toggleSock())
         }
 
         // Auto mode
         binding.btnAuto.setOnClickListener {
-            GameState.autoMode = !GameState.autoMode
-            updateToggleLabel(binding.lblAutoState, GameState.autoMode)
-            if (GameState.autoMode) startAutoMode() else stopAutoMode()
+            SoundManager.playSe(SoundManager.SE_DONG)
+            val on = GameState.toggleAuto()
+            updateToggleLabel(binding.lblAutoState, on)
+            if (on) startAutoMode() else stopAutoMode()
         }
 
-        // Eye - hide/show character
+        // Eye — hide/show Live2D model
         binding.btnEye.setOnClickListener {
             binding.live2dView.visibility =
                 if (binding.live2dView.visibility == View.VISIBLE) View.INVISIBLE
                 else View.VISIBLE
         }
 
-        // Reset / camera reset
+        // Reset — back to idle motion
         binding.btnReset.setOnClickListener {
+            SoundManager.playSe(SoundManager.SE_DONG)
             binding.live2dView.playMotion("idle", 0)
         }
     }
 
-    private fun updateToggleLabel(label: TextView, on: Boolean) {
-        label.text = if (on) "ON" else "OFF"
-        label.setTextColor(
-            if (on) 0xFFFFFFFF.toInt() else 0xFF666666.toInt()
-        )
-    }
-
+    // ── Auto mode ─────────────────────────────────────────────────────────────
     private fun startAutoMode() {
-        val motionGroups = listOf("01_shou", "02_yumao", "03_weiba", "04_tian", "05_sz")
+        val groups = listOf("01_shou","02_yumao","03_weiba","04_tian","05_sz")
         var idx = 0
         autoRunnable = object : Runnable {
             override fun run() {
-                if (GameState.autoMode) {
-                    val group = motionGroups[idx % motionGroups.size]
-                    val varCount = when (group) {
-                        "01_shou" -> 4
-                        "02_yumao" -> 2
-                        "03_weiba" -> 2
-                        "04_tian" -> 4
-                        "05_sz" -> 4
-                        else -> 1
-                    }
-                    val varIdx = (0 until varCount).random()
-                    binding.live2dView.playMotion(group, varIdx)
-                    idx++
-                    handler.postDelayed(this, 5000)
+                if (!GameState.autoMode) return
+                val g = groups[idx % groups.size]
+                val varCount = when(g) {
+                    "01_shou" -> 4; "02_yumao" -> 2; "03_weiba" -> 2
+                    "04_tian" -> 4; "05_sz"    -> 2; else       -> 1
                 }
+                binding.live2dView.playMotion(g, (0 until varCount).random())
+                SoundManager.playVoice(GameState.sockOn)
+                if (GameState.chatVisible) showChat(GameState.getChatLine(idx % 6))
+                idx++
+                handler.postDelayed(this, 5_000L)
             }
         }
-        handler.postDelayed(autoRunnable!!, 1000)
+        handler.postDelayed(autoRunnable!!, 2_000L)
     }
 
     private fun stopAutoMode() {
@@ -214,19 +255,41 @@ class MainActivity : AppCompatActivity() {
         autoRunnable = null
     }
 
+    // ── Chat bubble ───────────────────────────────────────────────────────────
+    private fun showChat(text: String) {
+        binding.tvChat.text  = text
+        binding.tvChat.visibility = View.VISIBLE
+        handler.removeCallbacksAndMessages("chat")
+        handler.postDelayed({
+            binding.tvChat.visibility = View.GONE
+        }, 3_000L)
+    }
+
+    // ── Achievement popup ─────────────────────────────────────────────────────
+    private fun showAchievements(list: List<GameState.Achievement>) {
+        if (list.isEmpty()) return
+        SoundManager.playSe(SoundManager.SE_ACHIEVEMENT)
+        list.forEach { ach ->
+            Toast.makeText(this, "🏆 ${ach.name} — ${ach.desc}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // ── UI helpers ────────────────────────────────────────────────────────────
+    private fun updateToggleLabel(label: TextView, on: Boolean) {
+        label.text = if (on) "ON" else "OFF"
+        label.setTextColor(if (on) 0xFFFFFFFF.toInt() else 0xFF666666.toInt())
+    }
+
     private fun updateLoveUI() {
         binding.tvLove.text = GameState.lovePoints.toString()
-        setupActionButtons() // refresh lock state
+        setupActionButtons()   // refresh lock/unlock state
     }
 
-    override fun onResume() {
-        super.onResume()
-        binding.live2dView.onResume()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        binding.live2dView.onPause()
-        stopAutoMode()
+    /** Load PNG from assets/ui/<name>.png into an ImageView */
+    private fun setAssetIcon(view: ImageView, name: String) {
+        try {
+            val bmp = assets.open("ui/$name.png").use { BitmapFactory.decodeStream(it) }
+            view.setImageBitmap(bmp)
+        } catch (_: Exception) { /* keep existing drawable */ }
     }
 }
