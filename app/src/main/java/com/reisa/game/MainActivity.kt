@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -16,6 +17,12 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.reisa.game.databinding.ActivityMainBinding
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,8 +43,52 @@ class MainActivity : AppCompatActivity() {
         ActionDef("05_sz",   "btn_sz",         10)
     )
 
+    // ── Crash logger ──────────────────────────────────────────────────────────
+    private fun setupCrashLogger() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                // Tulis crash ke file di storage internal (bisa diakses via ZArchiver)
+                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val logFile = File(getExternalFilesDir(null), "crash_$timestamp.logcat")
+
+                val sw = StringWriter()
+                val pw = PrintWriter(sw)
+                throwable.printStackTrace(pw)
+                pw.flush()
+
+                // Juga jalankan logcat supaya dapat log Live2DJNI
+                val logcatOut = try {
+                    Runtime.getRuntime().exec("logcat -d -t 300 *:W").inputStream
+                        .bufferedReader().readText()
+                } catch (e: Exception) { "logcat failed: ${e.message}" }
+
+                logFile.writeText(buildString {
+                    appendLine("=== REISA CRASH REPORT ===")
+                    appendLine("Time: $timestamp")
+                    appendLine("Thread: ${thread.name}")
+                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
+                    appendLine()
+                    appendLine("=== EXCEPTION ===")
+                    appendLine(sw.toString())
+                    appendLine()
+                    appendLine("=== LOGCAT ===")
+                    appendLine(logcatOut)
+                })
+                Log.e("CrashLogger", "Crash log saved to: ${logFile.absolutePath}")
+            } catch (e: Exception) {
+                Log.e("CrashLogger", "Failed to write crash log: ${e.message}")
+            }
+            // Panggil handler default supaya sistem tetap tahu ada crash
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
+    }
+
     // ── Lifecycle ─────────────────────────────────────────────────────────────
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Pasang crash logger PERTAMA sebelum apapun
+        setupCrashLogger()
+
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
