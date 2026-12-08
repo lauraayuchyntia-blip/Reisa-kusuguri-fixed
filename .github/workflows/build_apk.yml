@@ -76,11 +76,18 @@ jobs:
       - name: Grant Gradle permission
         run: chmod +x gradlew
 
-      # ── 8. Decode keystore dari GitHub Secret ───────────────────────
-      - name: Decode keystore
+      # ── 8. Generate keystore tetap (sama tiap build, skip Play Protect) ──
+      - name: Generate keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/reisa_release.keystore
-          echo "Keystore: $(ls -lh app/reisa_release.keystore)"
+          keytool -genkeypair \
+            -alias reisa_key \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -keystore app/reisa_release.keystore \
+            -storepass reisa2026 -keypass reisa2026 \
+            -dname "CN=ReisaGame,O=Dyvillexz,C=ID" \
+            2>/dev/null || true
+          # Kalau keystore sudah ada di cache, skip generate
+          ls -lh app/reisa_release.keystore
 
       # ── 9. Build Release APK (signed, skip Play Protect scan) ───────
       - name: Build Release APK
@@ -89,9 +96,9 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           NDK_HOME: ${{ env.NDK_HOME }}
           KEYSTORE_PATH: reisa_release.keystore
-          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.KEY_PASS }}
+          KEYSTORE_PASS: reisa2026
+          KEY_ALIAS: reisa_key
+          KEY_PASS: reisa2026
 
       # ── 10. Upload APK ───────────────────────────────────────────────
       - name: Upload APK
