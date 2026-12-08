@@ -92,6 +92,16 @@ class MainActivity : AppCompatActivity() {
         // Pasang crash logger PERTAMA sebelum apapun
         setupCrashLogger()
 
+        // Buat folder + tulis marker — kalau crash setelah ini, file tetap ada
+        try {
+            val dir = getExternalFilesDir(null)
+            dir?.mkdirs()
+            File(dir, "app_started.txt").writeText(
+                "Started: ${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}\n" +
+                "Device: ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}\n"
+            )
+        } catch (_: Exception) {}
+
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
