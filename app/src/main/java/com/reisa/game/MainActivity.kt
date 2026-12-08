@@ -1,5 +1,7 @@
 package com.reisa.game
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Build
@@ -16,6 +18,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.reisa.game.databinding.ActivityMainBinding
 import java.io.File
 import java.io.PrintWriter
@@ -42,6 +46,23 @@ class MainActivity : AppCompatActivity() {
         ActionDef("04_tian", "btn_tian",        8),
         ActionDef("05_sz",   "btn_sz",         10)
     )
+
+    // ── Storage permission ────────────────────────────────────────────────────
+    private fun requestStoragePermission() {
+        // Android 10+ (API 29+): getExternalFilesDir() TIDAK butuh permission
+        // Android 9 ke bawah: butuh WRITE_EXTERNAL_STORAGE
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    100
+                )
+            }
+        }
+        // Android 10+: auto granted untuk folder app sendiri, ga perlu minta
+    }
 
     // ── Logger — tulis logcat setiap app keluar (crash maupun normal) ─────────
     private fun writeLogcat(reason: String, throwable: Throwable? = null) {
@@ -91,6 +112,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Pasang crash logger PERTAMA sebelum apapun
         setupCrashLogger()
+
+        // Minta permission storage (Android <= 9 butuh runtime request)
+        requestStoragePermission()
 
         // Buat folder + tulis marker — kalau crash setelah ini, file tetap ada
         try {
