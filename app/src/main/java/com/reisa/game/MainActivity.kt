@@ -100,12 +100,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var logTimer: java.util.Timer? = null
+
     private fun setupCrashLogger() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             writeLogcat("CRASH — thread: ${thread.name}", throwable)
             defaultHandler?.uncaughtException(thread, throwable)
         }
+        // Tulis logcat tiap 3 detik — kalau app crash, log terakhir tetap ada
+        logTimer = java.util.Timer().also {
+            it.scheduleAtFixedRate(object : java.util.TimerTask() {
+                override fun run() { writeLogcat("auto — app running") }
+            }, 3000L, 3000L)
+        }
+    }
+
+    private fun stopLogTimer() {
+        logTimer?.cancel()
+        logTimer = null
     }
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -232,8 +245,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopLogTimer()
         SoundManager.release()
-        // Tulis logcat setiap app ditutup — bisa dibaca via ZArchiver
         writeLogcat(if (isFinishing) "user closed app" else "system destroyed activity")
     }
 
