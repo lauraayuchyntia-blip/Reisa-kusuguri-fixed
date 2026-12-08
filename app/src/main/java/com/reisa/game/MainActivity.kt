@@ -43,43 +43,46 @@ class MainActivity : AppCompatActivity() {
         ActionDef("05_sz",   "btn_sz",         10)
     )
 
-    // ── Crash logger ──────────────────────────────────────────────────────────
+    // ── Logger — tulis logcat setiap app keluar (crash maupun normal) ─────────
+    private fun writeLogcat(reason: String, throwable: Throwable? = null) {
+        try {
+            val dir = getExternalFilesDir(null) ?: return
+            // Hapus log lama biar ga numpuk
+            dir.listFiles { f -> f.name.endsWith(".logcat") }?.forEach { it.delete() }
+
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val logFile = File(dir, "log_$timestamp.logcat")
+
+            val logcatOut = try {
+                Runtime.getRuntime().exec("logcat -d -t 500 *:V").inputStream
+                    .bufferedReader().readText()
+            } catch (e: Exception) { "logcat failed: ${e.message}" }
+
+            logFile.writeText(buildString {
+                appendLine("=== REISA LOG ===")
+                appendLine("Time: $timestamp")
+                appendLine("Reason: $reason")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
+                appendLine()
+                if (throwable != null) {
+                    appendLine("=== EXCEPTION ===")
+                    val sw = StringWriter(); throwable.printStackTrace(PrintWriter(sw))
+                    appendLine(sw.toString())
+                    appendLine()
+                }
+                appendLine("=== LOGCAT ===")
+                appendLine(logcatOut)
+            })
+            Log.i("Logger", "Log saved: ${logFile.absolutePath}")
+        } catch (e: Exception) {
+            Log.e("Logger", "Failed to write log: ${e.message}")
+        }
+    }
+
     private fun setupCrashLogger() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                // Tulis crash ke file di storage internal (bisa diakses via ZArchiver)
-                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val logFile = File(getExternalFilesDir(null), "crash_$timestamp.logcat")
-
-                val sw = StringWriter()
-                val pw = PrintWriter(sw)
-                throwable.printStackTrace(pw)
-                pw.flush()
-
-                // Juga jalankan logcat supaya dapat log Live2DJNI
-                val logcatOut = try {
-                    Runtime.getRuntime().exec("logcat -d -t 300 *:W").inputStream
-                        .bufferedReader().readText()
-                } catch (e: Exception) { "logcat failed: ${e.message}" }
-
-                logFile.writeText(buildString {
-                    appendLine("=== REISA CRASH REPORT ===")
-                    appendLine("Time: $timestamp")
-                    appendLine("Thread: ${thread.name}")
-                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
-                    appendLine()
-                    appendLine("=== EXCEPTION ===")
-                    appendLine(sw.toString())
-                    appendLine()
-                    appendLine("=== LOGCAT ===")
-                    appendLine(logcatOut)
-                })
-                Log.e("CrashLogger", "Crash log saved to: ${logFile.absolutePath}")
-            } catch (e: Exception) {
-                Log.e("CrashLogger", "Failed to write crash log: ${e.message}")
-            }
-            // Panggil handler default supaya sistem tetap tahu ada crash
+            writeLogcat("CRASH — thread: ${thread.name}", throwable)
             defaultHandler?.uncaughtException(thread, throwable)
         }
     }
@@ -196,6 +199,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         SoundManager.release()
+        // Tulis logcat setiap app ditutup — bisa dibaca via ZArchiver
+        writeLogcat(if (isFinishing) "user closed app" else "system destroyed activity")
     }
 
     // ── Action buttons (left panel) ───────────────────────────────────────────
