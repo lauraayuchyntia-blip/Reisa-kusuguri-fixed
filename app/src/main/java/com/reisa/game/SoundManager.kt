@@ -76,14 +76,19 @@ object SoundManager {
         stopBgm()
         try {
             val afd = ctx.assets.openFd("sound/$fileName")
-            bgmPlayer = MediaPlayer().apply {
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
-                isLooping = true
-                setVolume(bgmVolume, bgmVolume)
-                prepare()
-                start()
+            val mp = MediaPlayer()
+            mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            mp.isLooping = true
+            mp.setVolume(bgmVolume, bgmVolume)
+            // prepareAsync — does NOT block the main thread (avoid ANR)
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnErrorListener { _, what, extra ->
+                Log.w(TAG, "BGM error what=$what extra=$extra")
+                true
             }
+            mp.prepareAsync()
+            bgmPlayer = mp
             currentBgm = fileName
         } catch (e: Exception) {
             Log.w(TAG, "BGM failed: $fileName — ${e.message}")
@@ -91,13 +96,13 @@ object SoundManager {
     }
 
     fun stopBgm() {
-        bgmPlayer?.apply { if (isPlaying) stop(); release() }
+        try { bgmPlayer?.apply { if (isPlaying) stop(); release() } } catch (_: Exception) {}
         bgmPlayer = null
         currentBgm = ""
     }
 
-    fun pauseBgm()  { bgmPlayer?.takeIf { it.isPlaying }?.pause() }
-    fun resumeBgm() { bgmPlayer?.takeIf { !it.isPlaying }?.start() }
+    fun pauseBgm()  { try { bgmPlayer?.takeIf { it.isPlaying }?.pause() } catch (_: Exception) {} }
+    fun resumeBgm() { try { bgmPlayer?.takeIf { !it.isPlaying }?.start() } catch (_: Exception) {} }
 
     // ── SE / Voice ────────────────────────────────────────────────────────────
     fun playSe(name: String, vol: Float = 0.8f) {

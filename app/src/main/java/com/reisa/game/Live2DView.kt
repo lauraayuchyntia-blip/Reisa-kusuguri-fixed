@@ -3,6 +3,7 @@ package com.reisa.game
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
+import android.util.Log
 import android.view.MotionEvent
 
 class Live2DView @JvmOverloads constructor(
@@ -15,11 +16,20 @@ class Live2DView @JvmOverloads constructor(
     var onTap: ((x: Float, y: Float) -> Unit)? = null
 
     init {
-        // OpenGL ES 2.0 — required for Mali-G52 (Infinix Hot 9)
-        setEGLContextClientVersion(2)
+        try {
+            // OpenGL ES 2.0 — required for Mali-G52 (Infinix Hot 9)
+            setEGLContextClientVersion(2)
 
-        // 8-bit RGBA + 16-bit depth, no stencil — compatible with all GLES2 devices
-        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            // RGB 565 + 16-bit depth — no alpha channel, widest device compatibility
+            // Alpha 8-bit can crash on some ARM Mali drivers
+            setEGLConfigChooser(5, 6, 5, 0, 16, 0)
+
+            // Preserve context on pause (reduces re-init overhead)
+            preserveEGLContextOnPause = true
+        } catch (e: Exception) {
+            Log.w("Live2DView", "EGL config failed, using default: ${e.message}")
+            // Fallback: let GLSurfaceView choose its own config
+        }
 
         // Pass AssetManager directly — it's what the JNI needs
         renderer = Live2DRenderer(context.assets)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme: fullscreen, no action bar, black background -->
+    <style name="Theme.ReisaGame" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="colorPrimary">#E05555</item>
+        <item name="colorPrimaryDark">#B03333</item>
+        <item name="colorAccent">#E05555</item>
+        <!-- Required for selectableItemBackgroundBorderless in layout -->
+        <item name="selectableItemBackgroundBorderless">?attr/selectableItemBackgroundBorderless</item>
+    </style>
+</resources>
