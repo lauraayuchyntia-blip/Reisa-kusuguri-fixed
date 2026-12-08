@@ -171,6 +171,10 @@ public:
         mSetting = new Csm::CubismModelSettingJson(
             reinterpret_cast<const Csm::csmByte*>(jsonBuf.data()),
             static_cast<Csm::csmSizeInt>(jsonBuf.size()));
+        if (!mSetting) {
+            LOGE("Init FAIL: CubismModelSettingJson alloc failed");
+            return false;
+        }
         LOGI("Step1 OK: model3.json parsed, textures=%d", mSetting->GetTextureCount());
 
         // 2. Load moc3
@@ -237,9 +241,8 @@ public:
         clock_gettime(CLOCK_MONOTONIC, &mLastTime);
         mInitialized = true;
         LOGI("=== ReisaApp::Init SUCCESS ===");
-
-        // Start idle
-        PlayMotion("idle", 0, 2);
+        // Note: PlayMotion is NOT called here — it will be called after
+        // onSurfaceChanged when the viewport is properly set up.
         return true;
     }
 
@@ -249,6 +252,10 @@ public:
         mHeight = h;
         LOGI("SurfaceChanged: %dx%d", w, h);
         UpdateProjection();
+        // Start idle motion now that viewport is set
+        if (mInitialized) {
+            PlayMotion("idle", 0, 2);
+        }
     }
 
     // ── Draw frame ────────────────────────────────────────────────────────────

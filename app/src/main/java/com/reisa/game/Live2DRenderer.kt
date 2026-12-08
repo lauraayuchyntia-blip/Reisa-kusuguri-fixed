@@ -18,8 +18,16 @@ class Live2DRenderer(private val assetManager: AssetManager) : GLSurfaceView.Ren
 
     companion object {
         private const val TAG = "Live2DRenderer"
+        var libraryLoaded = false
         init {
-            System.loadLibrary("live2d_jni")
+            try {
+                System.loadLibrary("live2d_jni")
+                libraryLoaded = true
+                android.util.Log.i(TAG, "live2d_jni library loaded OK")
+            } catch (e: UnsatisfiedLinkError) {
+                android.util.Log.e(TAG, "FATAL: live2d_jni .so not found: ${e.message}")
+                // App continues — model won't render but won't crash
+            }
         }
     }
 
@@ -39,17 +47,31 @@ class Live2DRenderer(private val assetManager: AssetManager) : GLSurfaceView.Ren
 
         // Release old context if any (surface recreated)
         if (appPtr != 0L) {
-            nativeRelease(appPtr)
+            try { nativeRelease(appPtr) } catch (e: Exception) {
+                Log.w(TAG, "nativeRelease exception: ${e.message}")
+            }
             appPtr = 0L
         }
 
         // Init Live2D — GL context is fully ready here
-        appPtr = nativeInit(assetManager)
-        if (appPtr == 0L) {
-            Log.e(TAG, "nativeInit returned 0 — model failed to load! Check logcat for Live2DJNI tags")
-        } else {
-            Log.i(TAG, "nativeInit OK, ptr=$appPtr")
-            nativeSurfaceCreated(appPtr)
+        if (!libraryLoaded) {
+            Log.e(TAG, "Skipping nativeInit — library not loaded")
+            return
+        }
+        try {
+            appPtr = nativeInit(assetManager)
+            if (appPtr == 0L) {
+                Log.e(TAG, "nativeInit returned 0 — Live2D model failed to load")
+            } else {
+                Log.i(TAG, "nativeInit OK, ptr=$appPtr")
+                nativeSurfaceCreated(appPtr)
+            }
+        } catch (e: UnsatisfiedLinkError) {
+            Log.e(TAG, "JNI library not found: ${e.message}")
+            appPtr = 0L
+        } catch (e: Exception) {
+            Log.e(TAG, "nativeInit exception: ${e.message}")
+            appPtr = 0L
         }
     }
 
