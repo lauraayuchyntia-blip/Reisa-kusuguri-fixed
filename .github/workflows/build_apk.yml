@@ -76,18 +76,28 @@ jobs:
       - name: Grant Gradle permission
         run: chmod +x gradlew
 
-      # ── 8. Build debug APK ───────────────────────────────────────────
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tail -80
+      # ── 8. Decode keystore dari GitHub Secret ───────────────────────
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/reisa_release.keystore
+          echo "Keystore: $(ls -lh app/reisa_release.keystore)"
+
+      # ── 9. Build Release APK (signed, skip Play Protect scan) ───────
+      - name: Build Release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tail -80
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           NDK_HOME: ${{ env.NDK_HOME }}
+          KEYSTORE_PATH: reisa_release.keystore
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
 
-      # ── 9. Upload APK ────────────────────────────────────────────────
+      # ── 10. Upload APK ───────────────────────────────────────────────
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Reisa-debug
-          path: app/build/outputs/apk/**/*.apk
+          name: Reisa-release
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30

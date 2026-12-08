@@ -10,3 +10,5 @@
 
 # stb_image didownload oleh CI
 app/src/main/cpp/stb_image.h
+reisa_release.keystore
+reisa_release_b64.txt
