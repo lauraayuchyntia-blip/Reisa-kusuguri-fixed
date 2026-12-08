@@ -8,7 +8,5 @@
         <item name="colorPrimary">#E05555</item>
         <item name="colorPrimaryDark">#B03333</item>
         <item name="colorAccent">#E05555</item>
-        <!-- Required for selectableItemBackgroundBorderless in layout -->
-        <item name="selectableItemBackgroundBorderless">?attr/selectableItemBackgroundBorderless</item>
     </style>
 </resources>
